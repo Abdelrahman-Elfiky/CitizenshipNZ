@@ -22,6 +22,7 @@ class _CitizenshipAppState extends ConsumerState<CitizenshipApp> {
       isOnboarded: () => ref.read(profileProvider).onboarded,
       refresh: _routerRefresh);
   late final AppLifecycleListener _lifecycle;
+  late final WidgetBridge _bridge = ref.read(widgetBridgeProvider);
 
   @override
   void initState() {
@@ -31,6 +32,10 @@ class _CitizenshipAppState extends ConsumerState<CitizenshipApp> {
       ref.read(todayProvider.notifier).refresh();
       syncWidget(ref);
       _openWidgetRoute();
+    });
+    // iOS warm start: the native side pushes a tapped widget's route straight to us (no-op on Android).
+    _bridge.listenForRoutes((route) {
+      if (mounted) _router.go(route);
     });
     // First frame: publish the current state to the home screen widget and honour a widget tap that launched the app.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -48,6 +53,7 @@ class _CitizenshipAppState extends ConsumerState<CitizenshipApp> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _bridge.stopListening();
     _router.dispose();
     _routerRefresh.dispose();
     super.dispose();

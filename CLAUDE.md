@@ -1,7 +1,7 @@
 # CitizenshipNZ (Flutter) - project notes for Claude
 
 Native Flutter app (Android + iOS) recreating citizenshipnz.com as a personalised citizenship eligibility tracker.
-Migrated from React Native (backup outside repo: `D:\nz-citizen-mobile-rn-backup`). Flutter 3.24.4 / Dart 3.5.4 at `C:\src\flutter`.
+Migrated from React Native (backup outside repo: `D:\nz-citizen-mobile-rn-backup`). Pinned toolchain (do not upgrade/downgrade without approval): **Flutter 3.50.1 stable** (framework revision `ae9b586f34`, 2026-11-18, engine `4d35714800`), **Dart 3.14.0**, DevTools 2.61.0, at `C:\src\flutter`. Pinned for FVM users in `.fvmrc`. `pubspec.yaml` has `sdk: ^3.5.4` (a minimum, not an exact pin), so the exact version lives in `.fvmrc` and here.
 
 ## Commands
 - `flutter analyze` (must be clean), `flutter test` (70+ tests), `flutter build apk --release --no-pub --target-platform android-x64` (emulator).

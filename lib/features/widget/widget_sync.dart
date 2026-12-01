@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -85,6 +86,19 @@ class WidgetBridge {
     }
   }
 
+  /// iOS only. A widget tap can arrive while the app is already running (warm start); the native side then pushes the
+  /// route here instead of leaving it for [consumeLaunchRoute] to find, which closes a resume-vs-open-URL race.
+  /// On every other platform this does nothing, so Android keeps using [consumeLaunchRoute] exactly as before.
+  void listenForRoutes(void Function(String route) onRoute) {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    _channel.setMethodCallHandler((call) => handleWidgetCall(call, onRoute));
+  }
+
+  void stopListening() {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    _channel.setMethodCallHandler(null);
+  }
+
   /// The screen a tapped widget asked for ('/dashboard', '/residency'), or null. Reading it clears it.
   Future<String?> consumeLaunchRoute() async {
     try {
@@ -95,6 +109,21 @@ class WidgetBridge {
       return null;
     }
   }
+}
+
+/// Screens a widget may open.
+const allowedWidgetRoutes = {'/dashboard', '/residency'};
+
+/// Handles calls pushed from the native iOS side. Returns true only when a known route was accepted, so the native
+/// side keeps the route pending (for [WidgetBridge.consumeLaunchRoute]) if it was not.
+Future<Object?> handleWidgetCall(MethodCall call, void Function(String route) onRoute) async {
+  if (call.method != 'openRoute') throw MissingPluginException('Unknown method ${call.method}');
+  final route = call.arguments;
+  if (route is String && allowedWidgetRoutes.contains(route)) {
+    onRoute(route);
+    return true;
+  }
+  return false;
 }
 
 final widgetBridgeProvider = Provider<WidgetBridge>((ref) => const WidgetBridge());

@@ -43,13 +43,13 @@ extra; iOS via `citizenshipnz://dashboard` and `citizenshipnz://residency`.
   rows it falls back to the compact layout. Both are resizable in both directions.
 
 ## Files
-Flutter: `lib/features/widget/widget_sync.dart`, `lib/app/app.dart`, `test/widget_snapshot_test.dart`.
+Flutter: `lib/features/widget/widget_sync.dart`, `lib/app/app.dart`, `test/widget_snapshot_test.dart`, `test/widget_route_test.dart`.
 Android: `android/app/src/main/kotlin/nz/citizenship/citizenshipnz/{MainActivity.kt, widget/*}`,
 `res/layout/widget_{small,large}.xml`, `res/xml/countdown_widget_*_info.xml`, `res/drawable/widget_*.xml`,
 `res/drawable-nodpi/widget_kiwi.png`, `res/values/widget_strings.xml`, `AndroidManifest.xml` (two receivers),
 `android/app/build.gradle` (JUnit test dependency only), `android/app/src/test/.../WidgetStoreTest.kt`.
 iOS: `ios/CitizenshipWidget/*` (SwiftUI widget, Info.plist, entitlements, asset catalog), `ios/Runner/AppDelegate.swift`,
-`ios/Runner/Runner.entitlements`, `ios/Runner/Info.plist` (URL scheme `citizenshipnz`).
+`ios/Runner/Runner.entitlements`, `ios/Runner/Info.plist` (URL scheme `citizenshipnz`), `ios/*/PrivacyInfo.xcprivacy`.
 No new Flutter packages. The only new build dependency is `junit:junit:4.13.2` for JVM unit tests (not shipped).
 
 ## Add the widget to a phone
@@ -57,19 +57,46 @@ No new Flutter packages. The only new build dependency is `junit:junit:4.13.2` f
   Open the app once so it can push your data; before that the widget says "Finish setup".
 - iOS: long-press the home screen -> + -> search "Citizenship" -> choose small or medium -> Add Widget.
 
-## iOS one-time Xcode setup (required: the Xcode project file was not edited by hand)
-The Swift sources exist but the extension target must be created in Xcode (macOS), because adding a target means
-editing `Runner.xcodeproj`, which cannot be done reliably outside Xcode:
-1. Open `ios/Runner.xcworkspace`. File -> New -> Target -> Widget Extension. Name it `CitizenshipWidget`, untick
-   "Include Live Activity" and "Include Configuration App Intent". Set its deployment target to iOS 14.0 or later
-   (the app itself may stay on 12.0).
-2. Delete the generated Swift files and use the existing `ios/CitizenshipWidget/CitizenshipWidget.swift`,
-   `Info.plist`, `CitizenshipWidget.entitlements` and `Assets.xcassets` (add them to the extension target only).
-3. Signing & Capabilities: add "App Groups" with `group.nz.citizenship.citizenshipnz` to BOTH the Runner target
-   (use `ios/Runner/Runner.entitlements`) and the CitizenshipWidget target (use its entitlements file). The group
-   must also exist in your Apple developer account.
-4. Make sure the extension's bundle id is `nz.citizenship.citizenshipnz.CitizenshipWidget` and that Runner embeds the
-   extension ("Embed Foundation Extensions"). Then `flutter build ios` / run from Xcode.
+## iOS: Mac / Xcode checklist (nothing below has been done or tested; prepared on Windows)
+`Runner.xcodeproj/project.pbxproj` was deliberately NOT edited on Windows. Everything here needs macOS + Xcode.
+Current project facts (read from `project.pbxproj`): Runner `IPHONEOS_DEPLOYMENT_TARGET = 12.0`,
+`TARGETED_DEVICE_FAMILY = "1,2"`, bundle id `nz.citizenship.citizenshipnz`, no widget target yet.
+
+**Decisions**
+- iPhone only for now (no iPad), portrait only. Widget extension deployment target: **iOS 16.0**. The app target may stay
+  on its current deployment target unless Xcode requires otherwise.
+- App Group: `group.nz.citizenship.citizenshipnz`. Bundle ids: Runner `nz.citizenship.citizenshipnz`, widget
+  `nz.citizenship.citizenshipnz.CitizenshipWidget`.
+
+**Steps**
+1. Open `ios/Runner.xcworkspace`. Select the Runner target -> General -> Supported Destinations: keep **iPhone only**
+   (this sets `TARGETED_DEVICE_FAMILY = 1`; remove iPad). `Info.plist` already lists portrait only for iPhone. (The
+   `UISupportedInterfaceOrientations~ipad` key was left untouched; it is ignored once iPad is removed and can be deleted.)
+2. File -> New -> Target -> Widget Extension, name `CitizenshipWidget`, untick "Include Live Activity" and "Include
+   Configuration App Intent". Set the extension's **Minimum Deployments to iOS 16.0**.
+3. Delete the generated Swift/asset files and add the existing ones from `ios/CitizenshipWidget/`
+   (`CitizenshipWidget.swift`, `Info.plist`, `CitizenshipWidget.entitlements`, `Assets.xcassets`, `PrivacyInfo.xcprivacy`)
+   to the extension target only. Point the target's Info.plist and entitlements build settings at those files.
+4. Signing & Capabilities: select your team on BOTH targets (Runner and CitizenshipWidget). Add "App Groups" with
+   `group.nz.citizenship.citizenshipnz` to both; use `ios/Runner/Runner.entitlements` for Runner and
+   `CitizenshipWidget.entitlements` for the widget. The group must exist under your Apple developer account
+   (Certificates, Identifiers & Profiles -> Identifiers -> App Groups) and both App IDs must have it enabled.
+5. Embedding: Runner target -> General -> Frameworks, Libraries and Embedded Content (or Build Phases -> "Embed
+   Foundation Extensions") must include `CitizenshipWidget.appex` with "Embed Without Signing" unchecked as Xcode sets it.
+6. Privacy manifests: add `ios/Runner/PrivacyInfo.xcprivacy` to the Runner target and
+   `ios/CitizenshipWidget/PrivacyInfo.xcprivacy` to the widget target (tick "Copy bundle resources"). Then Product ->
+   Archive -> Generate Privacy Report and confirm no undeclared required-reason APIs (this also covers Flutter's own
+   framework manifest, which could not be inspected on Windows).
+7. Launch screen: `Base.lproj/LaunchScreen.storyboard` background is `#0B0B0C` (matches Android). Delete the app and
+   reinstall once when testing: iOS caches launch screens.
+8. Real iPhone test (not yet done): build and run; open the app (it pushes the first snapshot); add the widget; tap the
+   widget with the app (a) killed, (b) in the background, (c) in the foreground, for both `citizenshipnz://dashboard`
+   and `citizenshipnz://residency`; change the residency date and check the widget updates; check portrait lock.
+
+**Deep links (iOS)**: a widget tap arrives as `citizenshipnz://<route>`. `AppDelegate` keeps it pending and, if the
+Flutter engine is up, pushes it with `openRoute` to the Dart handler (`WidgetBridge.listenForRoutes`, iOS only). The route
+is cleared natively only once Dart confirms it; otherwise Dart picks it up through `consumeLaunchRoute` on first frame or
+resume. Only `dashboard` and `residency` are accepted. Android is unchanged (Intent extra + `consumeLaunchRoute`).
 
 ## Test status
 Verified here: Flutter unit tests of the snapshot mapping (`test/widget_snapshot_test.dart`); Android JVM unit tests of
