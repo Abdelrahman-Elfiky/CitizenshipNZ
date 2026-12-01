@@ -13,6 +13,7 @@ import '../../../core/widgets/pages.dart';
 import '../../calculator/services/calculator_state.dart';
 import '../../calculator/services/dates.dart';
 import '../services/profile_state.dart';
+import '../widgets/entries_section.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -158,8 +159,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ]),
           ),
+          const Reveal(index: 2, child: EligibilityEntriesSection()),
           Reveal(
-            index: 2,
+            index: 3,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SectionHeader('More'),
               const SizedBox(height: 12),

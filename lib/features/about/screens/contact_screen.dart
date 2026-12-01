@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
@@ -7,9 +8,10 @@ import '../../../core/utils/links.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/pages.dart';
+import '../../newsletter/widgets/newsletter_sheet.dart';
 
 /// Only contact details published on citizenshipnz.com are shown.
-class ContactScreen extends StatelessWidget {
+class ContactScreen extends ConsumerWidget {
   const ContactScreen({super.key});
 
   Future<void> _open(BuildContext context, String url, String failMsg) async {
@@ -18,7 +20,7 @@ class ContactScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => StackPage(
+  Widget build(BuildContext context, WidgetRef ref) => StackPage(
         title: 'Contact',
         children: [
           Semantics(
@@ -40,6 +42,11 @@ class ContactScreen extends StatelessWidget {
               tone: Tone.success,
               onTap: () =>
                   _open(context, Site.baseUrl, 'Could not open the browser.')),
+          ListRow(
+              icon: Icons.notifications_none_rounded,
+              title: 'Get email updates',
+              subtitle: 'Citizenship updates, checklist and newsletter',
+              onTap: () => openNewsletterSheet(context, ref)),
           ListRow(
               icon: Icons.newspaper_rounded,
               title: 'Across The Ditch newsletter',

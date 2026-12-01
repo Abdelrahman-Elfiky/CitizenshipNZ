@@ -6,7 +6,6 @@ import '../../app/theme/app_typography.dart';
 import '../../features/calculator/services/dates.dart';
 import 'wheel_date_picker.dart';
 
-const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const _periwinkle = Color(0xFF8FA2FF);
 
@@ -143,21 +142,16 @@ class _BigDate extends StatelessWidget {
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 250),
           opacity: chosen ? 1 : 0.55,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(chosen ? '${_weekdays[date.weekday - 1]}, ${formatLong(dateToIso(date))}'.toUpperCase() : 'NOT SET YET', style: AppText.label.copyWith(color: _periwinkle)),
+            const SizedBox(height: 4),
             SizedBox(
-              width: 92,
-              height: 64,
-              child: _roll('${date.day}'.padLeft(2, '0'), const TextStyle(fontFamily: AppText.family, fontSize: 56, height: 1.0, fontWeight: FontWeight.w800, color: Colors.white, fontFeatures: [FontFeature.tabularFigures()])),
+              height: 56,
+              child: _roll('${'${date.day}'.padLeft(2, '0')} / ${'${date.month}'.padLeft(2, '0')} / ${date.year}',
+                  const TextStyle(fontFamily: AppText.family, fontSize: 44, height: 1.1, fontWeight: FontWeight.w800, color: Colors.white, fontFeatures: [FontFeature.tabularFigures()])),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(chosen ? _weekdays[date.weekday - 1].toUpperCase() : 'NOT SET YET', style: AppText.label.copyWith(color: _periwinkle)),
-                const SizedBox(height: 2),
-                SizedBox(height: 30, child: _roll(_months[date.month - 1], const TextStyle(fontFamily: AppText.family, fontSize: 22, height: 1.2, fontWeight: FontWeight.w700, color: Colors.white))),
-                SizedBox(height: 24, child: _roll('${date.year}', TextStyle(fontFamily: AppText.family, fontSize: 18, height: 1.2, fontWeight: FontWeight.w600, color: Colors.white.withOpacity(0.78)))),
-              ]),
-            ),
+            const SizedBox(height: 2),
+            Text('DD / MM / YYYY', style: AppText.label.copyWith(color: Colors.white.withOpacity(0.6), fontSize: 11)),
           ]),
         ),
       ),

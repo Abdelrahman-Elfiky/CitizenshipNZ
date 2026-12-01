@@ -29,14 +29,18 @@ String fromDayNumber(int n) {
 
 bool isLeapYear(int y) => (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
 
-/// Same calendar day [years] away; 29 February becomes 28 February in a non-leap target year.
+/// Same calendar day [years] away; 29 February becomes 1 March in a non-leap target year.
+/// This matches the website's calculator (JavaScript `setUTCFullYear` rolls 29 Feb over to 1 March).
 int addYears(int dayNumber, int years) {
   final d =
       DateTime.fromMillisecondsSinceEpoch(dayNumber * msPerDay, isUtc: true);
   final y = d.year + years;
-  var day = d.day;
-  if (d.month == 2 && day == 29 && !isLeapYear(y)) day = 28;
-  return DateTime.utc(y, d.month, day).millisecondsSinceEpoch ~/ msPerDay;
+  var month = d.month, day = d.day;
+  if (month == 2 && day == 29 && !isLeapYear(y)) {
+    month = 3;
+    day = 1;
+  }
+  return DateTime.utc(y, month, day).millisecondsSinceEpoch ~/ msPerDay;
 }
 
 int addMonths(int dayNumber, int months) {
@@ -53,7 +57,42 @@ int addMonths(int dayNumber, int months) {
 String dateToIso(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-String todayIso([DateTime? now]) => dateToIso(now ?? DateTime.now());
+/// Midnight UTC on the last / first Sunday of the month.
+DateTime _lastSundayUtc(int year, int month) {
+  var d = DateTime.utc(year, month + 1, 0);
+  while (d.weekday != DateTime.sunday) {
+    d = d.subtract(const Duration(days: 1));
+  }
+  return d;
+}
+
+DateTime _firstSundayUtc(int year, int month) {
+  var d = DateTime.utc(year, month, 1);
+  while (d.weekday != DateTime.sunday) {
+    d = d.add(const Duration(days: 1));
+  }
+  return d;
+}
+
+/// Wall-clock date and time in New Zealand (Pacific/Auckland) for the instant [now], returned as a UTC
+/// DateTime whose fields are the New Zealand clock. NZST is UTC+12; NZDT (UTC+13) runs from 02:00 NZST on the
+/// last Sunday in September to 03:00 NZDT on the first Sunday in April; both switches happen at 14:00 UTC on the
+/// Saturday before that Sunday.
+DateTime nzWallClock([DateTime? now]) {
+  final u = (now ?? DateTime.now()).toUtc();
+  bool dst(int year) {
+    final start = _lastSundayUtc(year, 9).subtract(const Duration(hours: 10));
+    final end = _firstSundayUtc(year, 4).subtract(const Duration(hours: 10));
+    return !u.isBefore(start) || u.isBefore(end);
+  }
+
+  // dst() is evaluated for the year of the instant: DST is on before the April switch and from the September one.
+  return u.add(Duration(hours: dst(u.year) ? 13 : 12));
+}
+
+/// Today's date in New Zealand (ISO), whatever time zone the device is in. The website's calculator counts from
+/// New Zealand's date, so the app does the same and both always agree.
+String todayIso([DateTime? now]) => dateToIso(nzWallClock(now));
 
 DateTime isoToLocalDate(String iso) {
   final m = _isoRe.firstMatch(iso);

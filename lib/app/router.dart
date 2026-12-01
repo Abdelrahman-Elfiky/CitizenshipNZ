@@ -115,7 +115,7 @@ GoRouter buildRouter(
         GoRoute(
             path: '/residency',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (c, s) => const ResidencyScreen()),
+            builder: (c, s) => ResidencyScreen(isNew: s.uri.queryParameters['new'] == '1')),
         GoRoute(
             path: '/checklist',
             parentNavigatorKey: rootNavigatorKey,

@@ -9,7 +9,7 @@
 ///  - Departure and return days count as days in NZ; only days strictly between are outside NZ.
 ///  - Days not covered by a trip are assumed to be in NZ, including future days.
 ///  - The application day is not in the window (the newest block ends the day before).
-///  - 29 February boundaries use 28 February in non-leap years.
+///  - 29 February boundaries use 1 March in non-leap years (same as the website).
 ///  - Overlapping or touching trips are merged before counting.
 library;
 
@@ -295,6 +295,110 @@ EligibilityResult findEarliestDate(
     issues: issues,
     limitedByOldestBlock: limited,
   );
+}
+
+/// One of the five 12-month blocks in the website's "Your five-year presence timeline".
+class TimelineBlock {
+  const TimelineBlock({
+    required this.startIso,
+    required this.endIso,
+    required this.daysInNZ,
+    required this.pastDays,
+    required this.notResidentYet,
+  });
+
+  /// First day of the block and its last day (the website shows "start to end", end being the day before the
+  /// next block begins).
+  final String startIso;
+  final String endIso;
+
+  /// Days in New Zealand in this block if the person applies on the timeline's date.
+  final int daysInNZ;
+
+  /// Of [daysInNZ], the days already behind the person (before today); the rest are still to come.
+  final int pastDays;
+
+  /// The whole block is before the resident visa date.
+  final bool notResidentYet;
+
+  int get futureDays => daysInNZ - pastDays;
+
+  /// The 240 days are reached by the date shown.
+  bool get met => !notResidentYet && daysInNZ >= requiredDaysPerBlock;
+
+  /// The 240 days are already behind the person.
+  bool get done => met && pastDays >= requiredDaysPerBlock;
+
+  /// Days still needed, counted from today: an "On track" block shows the days still to come.
+  int get stillNeeded => notResidentYet
+      ? 0
+      : (met
+          ? (requiredDaysPerBlock - pastDays < 0 ? 0 : requiredDaysPerBlock - pastDays)
+          : requiredDaysPerBlock - daysInNZ);
+}
+
+class PresenceTimeline {
+  const PresenceTimeline(
+      {required this.applicationIso,
+      required this.totalDays,
+      required this.blocks});
+  final String applicationIso;
+  final int totalDays;
+
+  /// Oldest block first, the order the website lists them.
+  final List<TimelineBlock> blocks;
+}
+
+/// Port of the website's `blocksOnDate` (applying on [applicationIso]) and, when [applicationIso] is today,
+/// `calculateCurrentProgress`: the five blocks oldest first, with the days already behind the person.
+PresenceTimeline presenceTimeline(String visaIso, List<Trip> trips,
+    String applicationIso, String todayIsoStr) {
+  final visa = toDayNumber(visaIso);
+  final merged = _mergeAway(trips);
+  final check = toDayNumber(applicationIso);
+  final today = toDayNumber(todayIsoStr);
+  final p = _evaluate(visa, merged, check);
+  // Days behind you: the same count with every day from today on treated as time away; trips are cut off at
+  // today first so no day is counted away twice.
+  final past = <_Away>[
+    for (final a in merged)
+      if (a.from <= today - 1) _Away(a.from, a.to < today - 1 ? a.to : today - 1),
+    if (check >= today) _Away(today, check),
+  ];
+  final pastP = _evaluate(visa, past, check);
+  final blocks = <TimelineBlock>[
+    for (var i = p.blocks.length - 1; i >= 0; i--)
+      TimelineBlock(
+        startIso: p.blocks[i].startIso,
+        endIso: p.blocks[i].endIso,
+        daysInNZ: p.blocks[i].daysPresent,
+        pastDays: p.blocks[i].daysPresent < pastP.blocks[i].daysPresent
+            ? p.blocks[i].daysPresent
+            : pastP.blocks[i].daysPresent,
+        notResidentYet: p.blocks[i].residentDays == 0,
+      ),
+  ];
+  return PresenceTimeline(
+      applicationIso: applicationIso, totalDays: p.totalDays, blocks: blocks);
+}
+
+enum TimelineReason { eligibleNow, oldestBlock, total, blocks }
+
+/// Port of the website's `explainText`: which condition still failed the day before [earliestIso].
+TimelineReason timelineReason(String visaIso, List<Trip> trips,
+    String earliestIso, bool eligibleNow) {
+  if (eligibleNow) return TimelineReason.eligibleNow;
+  final visa = toDayNumber(visaIso);
+  final merged = _mergeAway(trips);
+  final p = _evaluate(visa, merged, toDayNumber(earliestIso) - 1);
+  final oldest = p.blocks[4];
+  final oldestStart = toDayNumber(oldest.startIso);
+  final oldestOnly = visa > oldestStart &&
+      oldest.daysPresent < requiredDaysPerBlock &&
+      p.blocks.take(4).every((b) => b.daysPresent >= requiredDaysPerBlock);
+  if (oldestOnly) return TimelineReason.oldestBlock;
+  if (p.totalDays < requiredTotalDays) return TimelineReason.total;
+  return TimelineReason.blocks;
 }
 
 /// Merged "days outside NZ" for a trip list (exposed for tests).

@@ -10,6 +10,7 @@ import '../../../core/widgets/progress.dart';
 import '../../calculator/models/presence.dart';
 import '../../calculator/services/dates.dart';
 import '../services/eligibility.dart';
+import 'presence_timeline.dart';
 
 String _n(int v) =>
     v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
@@ -23,14 +24,12 @@ class _RequirementRow extends StatelessWidget {
       required this.value,
       required this.fraction,
       required this.done,
-      this.caption,
-      this.subtitle});
+      this.caption});
   final String title;
   final String value;
   final double fraction;
   final bool done;
   final String? caption;
-  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -50,9 +49,6 @@ class _RequirementRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: AppText.bodyStrong),
-                    if (subtitle != null)
-                      Text(subtitle!,
-                          style: AppText.small.copyWith(fontSize: 12)),
                   ]),
             ),
             const SizedBox(width: 8),
@@ -143,10 +139,6 @@ class EligibilityBreakdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = result.atToday;
     final outside = daysOutsideInWindow(p);
-    final blocksDone = p.blocks.where((b) => b.passes).length;
-    final laterDate = result.status == EligibilityStatus.eligibleLater
-        ? result.atEarliest
-        : null;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Reveal(
@@ -182,51 +174,7 @@ class EligibilityBreakdown extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 14),
-      Reveal(
-        index: 1,
-        child: AppCard(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _CardHeader(icon: Icons.calendar_month_rounded, title: 'Annual presence', badge: '$blocksDone of ${p.blocks.length} met', done: blocksDone == p.blocks.length),
-            const SizedBox(height: 4),
-            const Text(
-                'At least 240 days in each of the five 12-month periods, counted back from the application date.',
-                style: AppText.small),
-            const SizedBox(height: 16),
-            for (var i = 0; i < p.blocks.length; i++) ...[
-              if (i > 0) const SizedBox(height: 16),
-              _RequirementRow(
-                title:
-                    'Period ${p.blocks[i].index}${p.blocks[i].index == 1 ? ' (most recent)' : (p.blocks[i].index == 5 ? ' (oldest)' : '')}',
-                subtitle:
-                    '${formatShort(p.blocks[i].startIso)} to ${formatShort(p.blocks[i].endIso)}',
-                value: '${p.blocks[i].daysPresent} / $requiredDaysPerBlock',
-                fraction: p.blocks[i].daysPresent / requiredDaysPerBlock,
-                done: p.blocks[i].passes,
-                caption: p.blocks[i].passes
-                    ? '${p.blocks[i].daysPresent - requiredDaysPerBlock} days to spare${p.blocks[i].daysAway > 0 ? ' · ${p.blocks[i].daysAway} outside NZ' : ''}'
-                    : (p.blocks[i].residentDays < p.blocks[i].lengthDays
-                        ? '${p.blocks[i].shortfall} more days needed. Only ${p.blocks[i].residentDays} of ${p.blocks[i].lengthDays} days fall after your residency start.'
-                        : '${p.blocks[i].shortfall} more days needed.'),
-              ),
-            ],
-          ]),
-        ),
-      ),
-      if (laterDate != null) ...[
-        const SizedBox(height: 14),
-        Reveal(
-          index: 2,
-          child: Callout(
-            title: 'On ${formatLong(laterDate.applicationIso)}',
-            child: Text(
-              'You would have ${_n(laterDate.totalDays)} days in NZ and meet all ${laterDate.blocks.length} annual periods.'
-              '${result.limitedByOldestBlock ? ' Your date is set by the oldest period, which needs 240 days after your residency start (about 4 years and 8 months).' : ''}',
-              style: AppText.small.copyWith(color: AppColors.body, height: 1.5),
-            ),
-          ),
-        ),
-      ],
+      Reveal(index: 1, child: PresenceTimelineCard(result: result)),
     ]);
   }
 }

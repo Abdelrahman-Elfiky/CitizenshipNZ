@@ -19,11 +19,14 @@ import '../../calculator/services/dates.dart';
 import '../../calculator/widgets/trip_actions.dart';
 import '../../calculator/widgets/trip_card.dart';
 import '../../dashboard/services/eligibility.dart';
+import '../../newsletter/services/newsletter_state.dart';
+import '../../newsletter/widgets/newsletter_form.dart';
 import '../../profile/services/profile_state.dart';
 
-const _stepCount = 5;
+const _stepCount = 6;
 
-/// First-run setup: welcome, residency date, travel history, optional profile, then the eligibility result.
+/// First-run setup: welcome, residency date, travel history, optional profile, optional email updates, then the
+/// eligibility result.
 /// Answers are saved as they are entered, so quitting part-way resumes with them filled in.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -55,6 +58,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _go(int step) {
     FocusManager.instance.primaryFocus?.unfocus();
+    // The residency page opens on 01 / 01 / 2022 as a real, saved value. A date that already exists is never replaced.
+    if (step == 1 && ref.read(calculatorProvider).visaIso.isEmpty) {
+      ref.read(calculatorProvider.notifier).setVisa(defaultResidencyIso);
+    }
     setState(() {
       _step = step;
       _showErrors = false;
@@ -104,7 +111,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = _step <= 1 || _step == 4;
+    final dark = _step <= 1 || _step == 5;
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -113,9 +120,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
-          backgroundColor: (_step <= 1 || _step == 4) ? AppColors.nav : AppColors.pageBg,
+          backgroundColor: dark ? AppColors.nav : AppColors.pageBg,
           body: SafeArea(
-            bottom: _step > 1 && _step != 4,
+            bottom: _step > 1 && _step != 5,
             child: Column(children: [
               _Header(
                   step: _step,
@@ -163,6 +170,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             showErrors: _showErrors,
             onNext: _next,
             onSkip: _skipProfile),
+        4 => _NewsletterStep(onDone: () => _go(5)),
         _ => _Results(onFinish: _finish),
       };
 }
@@ -346,7 +354,7 @@ class _Residency extends ConsumerWidget {
     final now = DateTime.now();
     return ImmersiveDateStage(
       title: 'When did you become a resident?',
-      description: 'The date your resident visa was granted. Your qualifying period starts here.',
+      description: 'The date your resident visa was granted, entered as DD / MM / YYYY. Your qualifying period starts here.',
       value: visa,
       initial: DateTime(now.year - 4),
       min: DateTime(minVisaYear),
@@ -555,6 +563,73 @@ class _ProfileStep extends StatelessWidget {
             ]),
           ),
         ],
+      );
+}
+
+/// Optional last setup step: sign up for email updates. Nothing is ticked, nothing is sent unless the person taps
+/// Subscribe, and Skip for now always moves on. The send goes through the same form and service as the dashboard
+/// invitation (`save_lead.php`).
+class _NewsletterStep extends ConsumerStatefulWidget {
+  const _NewsletterStep({required this.onDone});
+  final VoidCallback onDone;
+
+  @override
+  ConsumerState<_NewsletterStep> createState() => _NewsletterStepState();
+}
+
+class _NewsletterStepState extends ConsumerState<_NewsletterStep> {
+  late final NewsletterFormController _c = NewsletterFormController(
+      prefillEmail: ref.read(profileProvider).email, placement: placementOnboarding, transport: ref.read(leadTransportProvider));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _subscribe() async {
+    if (await _c.submit() && mounted) {
+      ref.read(newsletterProvider.notifier).markSubscribed();
+    }
+  }
+
+  void _skip() {
+    // Counts as declining the invitation, so the dashboard does not ask again straight away.
+    ref.read(newsletterProvider.notifier).markDeclined();
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _c,
+        builder: (context, _) {
+          if (_c.done) {
+            return _StepFrame(
+              actions: [AppButton(label: 'Continue', trailingIcon: Icons.arrow_forward_rounded, onPressed: widget.onDone)],
+              children: [
+                const IconBadge(Icons.mark_email_read_outlined, tone: Tone.success, size: 48),
+                const SizedBox(height: 14),
+                Semantics(liveRegion: true, header: true, child: const Text("You're in.", style: AppText.h1)),
+                const SizedBox(height: 8),
+                const Text('Check your inbox for a confirmation email. You can unsubscribe from any email.', style: AppText.body),
+              ],
+            );
+          }
+          return _StepFrame(
+            actions: [
+              AppButton(label: 'Subscribe', loading: _c.sending, onPressed: _c.sending ? null : _subscribe),
+              const SizedBox(height: 4),
+              AppButton(label: 'Skip for now', kind: ButtonKind.ghost, onPressed: _c.sending ? null : _skip),
+            ],
+            children: [
+              Semantics(header: true, child: const Text('Stay in the loop', style: AppText.h1)),
+              const SizedBox(height: 8),
+              const Text('Entirely optional: skip it any time. If you subscribe, the checklist and DIA rule updates come with it, and Across The Ditch is an extra you can choose. You can unsubscribe from any email.', style: AppText.body),
+              const SizedBox(height: AppSpace.xl),
+              AppCard(child: NewsletterFields(controller: _c)),
+            ],
+          );
+        },
       );
 }
 

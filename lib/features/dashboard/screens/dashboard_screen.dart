@@ -13,6 +13,7 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/pages.dart';
 import '../../calculator/services/dates.dart';
 import '../../profile/services/profile_state.dart';
+import '../../newsletter/widgets/newsletter_auto_prompt.dart';
 import '../services/eligibility.dart';
 import '../widgets/eligibility_breakdown.dart';
 import '../widgets/eligibility_hero.dart';
@@ -44,6 +45,7 @@ class DashboardScreen extends ConsumerWidget {
               onAction: () => context.push('/residency'),
             )
           else ...[
+            const NewsletterAutoPrompt(),
             Reveal(child: EligibilityHero(result: result)),
             const Reveal(index: 1, child: _QuickActions()),
             const SectionHeader('Eligibility breakdown', subtitle: 'Figures if you applied today'),

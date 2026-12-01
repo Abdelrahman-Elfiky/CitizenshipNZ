@@ -20,9 +20,10 @@ class TodayNotifier extends Notifier<String> {
 
   void _scheduleMidnight() {
     _timer?.cancel();
-    final now = DateTime.now();
-    final next = DateTime(now.year, now.month, now.day + 1, 0, 0, 5);
-    _timer = Timer(next.difference(now), () {
+    // Counted in New Zealand time, like the website's calculator (see todayIso).
+    final nz = nzWallClock();
+    final nextNz = DateTime.utc(nz.year, nz.month, nz.day + 1, 0, 0, 5);
+    _timer = Timer(nextNz.difference(nz), () {
       refresh();
       _scheduleMidnight();
     });
@@ -38,13 +39,22 @@ class TodayNotifier extends Notifier<String> {
 final todayProvider =
     NotifierProvider<TodayNotifier, String>(TodayNotifier.new);
 
-/// The user's eligibility result, computed from the saved residency date and trips by the same engine the
-/// calculator uses. Null until a valid residency date exists. Recomputed whenever inputs or the date change.
-final eligibilityProvider = Provider<EligibilityResult?>((ref) {
+/// The result for every saved entry, each calculated on its own by the same engine (an entry never affects another).
+/// Null for an entry whose residency date is missing or invalid. Recomputed when entries or the date change.
+final entryResultsProvider = Provider<Map<String, EligibilityResult?>>((ref) {
   final s = ref.watch(calculatorProvider);
   final today = ref.watch(todayProvider);
-  if (validateVisaDate(s.visaIso, today) != null) return null;
-  return findEarliestDate(s.visaIso, s.trips, today);
+  return {
+    for (final e in s.entries) e.id: validateVisaDate(e.visaIso, today) != null ? null : findEarliestDate(e.visaIso, e.trips, today),
+  };
+});
+
+/// The selected entry's eligibility result, which the dashboard, timeline and widget show. Null until a valid residency
+/// date exists.
+final eligibilityProvider = Provider<EligibilityResult?>((ref) {
+  final id = ref.watch(calculatorProvider.select((s) => s.selected?.id));
+  if (id == null) return null;
+  return ref.watch(entryResultsProvider)[id];
 });
 
 /// Progress towards the earliest eligibility date, 0..1: how much of the time between the residency start

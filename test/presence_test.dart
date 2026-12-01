@@ -17,9 +17,9 @@ void main() {
       expect(fromDayNumber(toDayNumber('2026-02-10')), '2026-02-10');
       expect(daysBetween('2024-02-28', '2024-03-01'), 2);
     });
-    test('moves 29 February to 28 February in non-leap years', () {
+    test('moves 29 February to 1 March in non-leap years (as the website does)', () {
       expect(
-          fromDayNumber(addYears(toDayNumber('2024-02-29'), -1)), '2023-02-28');
+          fromDayNumber(addYears(toDayNumber('2024-02-29'), -1)), '2023-03-01');
       expect(
           fromDayNumber(addYears(toDayNumber('2024-02-29'), 4)), '2028-02-29');
     });

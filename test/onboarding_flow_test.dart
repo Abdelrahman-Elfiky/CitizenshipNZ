@@ -56,19 +56,17 @@ void main() {
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
 
-    // Step 2: residency. Continuing without a date shows an error.
+    // Step 2: residency. The page opens on 01 / 01 / 2022, a real saved value, so there is no empty-date error.
     expect(find.text('When did you become a resident?'), findsOneWidget);
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Enter the date your resident visa was granted.'),
-        findsOneWidget);
-    // The wheels are already on screen: roll the day wheel one notch (1 Jan -> 2 Jan).
+    expect(find.text('01 / 01 / 2022'), findsOneWidget);
+    expect(c.read(calculatorProvider).visaIso, '2022-01-01');
+    expect(find.text('Enter the date your resident visa was granted.'), findsNothing);
+    // Rolling the day wheel one notch replaces the default (1 Jan -> 2 Jan).
     expect(find.byKey(const ValueKey('wheel-day')), findsOneWidget);
     await tester.drag(find.byKey(const ValueKey('wheel-day')), const Offset(0, -56));
     await tester.pumpAndSettle();
-    final expectedVisa = '${DateTime.now().year - 4}-01-02';
-    expect(find.text('January'), findsOneWidget); // live preview month
-    expect(expectedVisa, '${DateTime.now().year - 4}-01-02');
+    expect(find.text('02 / 01 / 2022'), findsOneWidget);
+    expect(c.read(calculatorProvider).visaIso, '2022-01-02');
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
@@ -96,7 +94,13 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    // Step 5: results from the shared engine
+    // Step 5: optional email updates. Nothing is ticked, nothing is sent, and Skip for now moves on.
+    expect(find.text('Stay in the loop'), findsOneWidget);
+    expect(find.text('Subscribe'), findsOneWidget);
+    await tester.tap(find.text('Skip for now'));
+    await tester.pumpAndSettle();
+
+    // Step 6: results from the shared engine
     expect(find.text('Sam, here is your estimate'), findsOneWidget);
     expect(find.text('EARLIEST POTENTIAL ELIGIBILITY'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('does not guarantee'), 150, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
@@ -235,6 +239,10 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'overflow on profile step');
+    await tester.tap(find.text('Skip for now'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'overflow on newsletter step');
+    expect(find.text('Stay in the loop'), findsOneWidget);
     await tester.tap(find.text('Skip for now'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Go to my dashboard'), 150, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);

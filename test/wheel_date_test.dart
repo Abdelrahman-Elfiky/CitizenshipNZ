@@ -107,11 +107,43 @@ void main() {
       await tester.pumpWidget(host(StatefulBuilder(
         builder: (context, setState) => DateField(label: 'X', value: value, minDate: DateTime(1990), maxDate: DateTime(2026, 11, 26), onChanged: (v) => setState(() => value = v)),
       )));
-      expect(find.text('31 January 2025'), findsOneWidget);
+      expect(find.text('31 / 01 / 2025'), findsOneWidget);
       await tester.drag(find.byKey(const ValueKey('wheel-month')), const Offset(0, -56));
       await tester.pumpAndSettle();
       expect(value, '2025-02-28');
-      expect(find.text('28 February 2025'), findsOneWidget);
+      expect(find.text('28 / 02 / 2025'), findsOneWidget);
+    });
+
+    testWidgets('the order is DD / MM / YYYY, labelled, with numeric months, left to right', (tester) async {
+      await tester.pumpWidget(host(field('2024-02-29', (_) {})));
+      final dd = tester.getCenter(find.text('DD')).dx, mm = tester.getCenter(find.text('MM')).dx, yyyy = tester.getCenter(find.text('YYYY')).dx;
+      expect(dd, lessThan(mm));
+      expect(mm, lessThan(yyyy));
+      expect(find.text('Day'), findsOneWidget);
+      expect(find.text('Month'), findsOneWidget);
+      expect(find.text('Year'), findsOneWidget);
+      // the wheels themselves sit in the same order
+      final d = tester.getCenter(find.byKey(const ValueKey('wheel-day'))).dx;
+      final m = tester.getCenter(find.byKey(const ValueKey('wheel-month'))).dx;
+      final y = tester.getCenter(find.byKey(const ValueKey('wheel-year'))).dx;
+      expect(d, lessThan(m));
+      expect(m, lessThan(y));
+      expect(find.text('29 / 02 / 2024'), findsOneWidget);
+      expect(find.text('Feb'), findsNothing, reason: 'months are numbers, not names');
+      expect(find.text('02'), findsWidgets);
+    });
+
+    testWidgets('29 February is kept in a leap year and becomes 28 February when the year moves to a non-leap year; the value stays ISO', (tester) async {
+      var value = '2024-02-29';
+      await tester.pumpWidget(host(StatefulBuilder(
+        builder: (context, setState) => DateField(label: 'X', value: value, minDate: DateTime(1990), maxDate: DateTime(2026, 11, 26), onChanged: (v) => setState(() => value = v)),
+      )));
+      expect(find.text('29 / 02 / 2024'), findsOneWidget);
+      await tester.drag(find.byKey(const ValueKey('wheel-year')), const Offset(0, -56)); // 2024 -> 2025
+      await tester.pumpAndSettle();
+      expect(value, '2025-02-28');
+      expect(find.text('28 / 02 / 2025'), findsOneWidget);
+      expect(RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value), isTrue);
     });
 
     testWidgets('first roll of an unset field reports a date', (tester) async {
@@ -127,7 +159,7 @@ void main() {
         builder: (context, setState) => DateField(label: 'X', value: '2030-05-05', minDate: DateTime(1990), maxDate: DateTime(2026, 11, 26), onChanged: (_) {}),
       )));
       await tester.pumpAndSettle();
-      expect(find.text('26 November 2026'), findsOneWidget);
+      expect(find.text('26 / 11 / 2026'), findsOneWidget);
     });
 
     testWidgets('return date is pushed forward when the departure moves past it', (tester) async {

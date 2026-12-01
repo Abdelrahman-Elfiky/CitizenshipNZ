@@ -5,7 +5,20 @@ const path = require('path');
 const BASE = 'https://citizenshipnz.com';
 const OUT = process.argv[2] || path.join(__dirname, '.cache');
 
+// Set CNZ_SITE_DIR to a checkout of the website to read pages from disk instead of the live site.
+function localFile(p) {
+  const root = process.env.CNZ_SITE_DIR;
+  const clean = p.split(/[?#]/)[0].replace(/^\//, '');
+  const candidates = clean === '' || clean.endsWith('/') ? [clean + 'index.html'] : [clean + '.html', clean + '/index.html', clean];
+  return candidates.map((c) => path.join(root, c)).find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+}
+
 async function get(p) {
+  if (process.env.CNZ_SITE_DIR) {
+    const f = localFile(p);
+    if (!f) throw new Error(p + ' not found in ' + process.env.CNZ_SITE_DIR);
+    return cheerio.load(fs.readFileSync(f, 'utf8'));
+  }
   const r = await fetch(BASE + p, { redirect: 'follow' });
   if (!r.ok) throw new Error(p + ' ' + r.status);
   return cheerio.load(await r.text());

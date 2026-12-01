@@ -56,7 +56,7 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  "This app does not send notifications and has no notification settings. The website's email checklist and newsletter need a server and are not part of the app.",
+                  "This app does not send notifications and has no notification settings. Email updates are optional: you can sign up from the Contact screen, and nothing is sent unless you do.",
                   style: AppText.small
                       .copyWith(color: AppColors.body, height: 1.5),
                 ),

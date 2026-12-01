@@ -9,7 +9,6 @@ import '../utils/wheel_date_logic.dart';
 import 'motion.dart';
 
 const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /// An always-visible, lock-inspired date selector: three vertically rolling number wheels (day, month, year) in a
 /// recessed brass-free navy housing with a lit selection window. There is nothing to open or confirm: the date
@@ -178,6 +177,8 @@ class _WheelDateSelectorState extends State<WheelDateSelector> {
         _Readout(date: dt, chosen: _chosen, unsetLabel: widget.unsetLabel),
         const SizedBox(height: 12),
       ],
+      const _FormatHeader(),
+      const SizedBox(height: 6),
       Container(
         height: h,
         decoration: BoxDecoration(
@@ -235,7 +236,7 @@ class _WheelDateSelectorState extends State<WheelDateSelector> {
                   controller: _monthC,
                   count: 12,
                   selected: _m - 1,
-                  text: (i) => _months[i],
+                  text: (i) => '${i + 1}'.padLeft(2, '0'),
                   disabled: (i) => !isMonthAllowed(_y, i + 1, _min, _max),
                   onChanged: (i) {
                     _m = i + 1;
@@ -286,11 +287,13 @@ class _Readout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = chosen ? formatLong(dateToIso(date)) : unsetLabel;
+    final long = formatLong(dateToIso(date));
+    final dd = '${date.day}'.padLeft(2, '0'), mm = '${date.month}'.padLeft(2, '0');
+    final text = chosen ? '$dd / $mm / ${date.year}' : unsetLabel;
     return Semantics(
       liveRegion: true,
       container: true,
-      label: chosen ? 'Selected date ${_weekdays[date.weekday - 1]}, $text' : unsetLabel,
+      label: chosen ? 'Selected date ${_weekdays[date.weekday - 1]}, $long' : unsetLabel,
       child: ExcludeSemantics(
         child: Row(children: [
           AnimatedContainer(
@@ -303,7 +306,7 @@ class _Readout extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(chosen ? _weekdays[date.weekday - 1].toUpperCase() : 'NO DATE YET', style: AppText.label.copyWith(color: chosen ? AppColors.brand : AppColors.faint)),
+              Text(chosen ? '${_weekdays[date.weekday - 1]}, $long'.toUpperCase() : 'NO DATE YET', style: AppText.label.copyWith(color: chosen ? AppColors.brand : AppColors.faint)),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 160),
                 child: FittedBox(
@@ -321,10 +324,37 @@ class _Readout extends StatelessWidget {
   }
 }
 
+/// The "/" between the day, month and year wheels.
 class _Divider extends StatelessWidget {
   const _Divider();
   @override
-  Widget build(BuildContext context) => Container(width: 1, margin: const EdgeInsets.symmetric(vertical: 26), color: AppColors.line);
+  Widget build(BuildContext context) => const SizedBox(
+        width: _slashWidth,
+        child: Center(child: Text('/', style: TextStyle(fontFamily: AppText.family, fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.faint))),
+      );
+}
+
+const _slashWidth = 14.0;
+
+/// "DD / MM / YYYY" above the wheels, aligned with their columns, so it is always clear which wheel is the day, the
+/// month and the year (the website's date fields use the same order).
+class _FormatHeader extends StatelessWidget {
+  const _FormatHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cell(String code, String word, int flex) => Expanded(
+          flex: flex,
+          child: ExcludeSemantics(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(code, style: AppText.label.copyWith(color: AppColors.nav, fontSize: 12, fontWeight: FontWeight.w800)),
+              Text(word, style: AppText.small.copyWith(fontSize: 11, height: 1.2)),
+            ]),
+          ),
+        );
+    const gap = SizedBox(width: _slashWidth);
+    return Row(children: [cell('DD', 'Day', 10), gap, cell('MM', 'Month', 10), gap, cell('YYYY', 'Year', 14)]);
+  }
 }
 
 class _Fade extends StatelessWidget {
@@ -407,7 +437,6 @@ class _Wheel extends StatelessWidget {
             ),
           ),
         ),
-        if (extent >= 52) Positioned(top: 7, left: 0, right: 0, child: IgnorePointer(child: Text(label.toUpperCase(), textAlign: TextAlign.center, style: AppText.label.copyWith(color: AppColors.muted, fontSize: 10.5)))),
       ]),
     ));
   }
