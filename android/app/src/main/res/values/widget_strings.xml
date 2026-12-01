@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_small_description">Days left until your citizenship eligibility date.</string>
+    <string name="widget_large_description">Your citizenship journey: days remaining, expected date and progress.</string>
+</resources>

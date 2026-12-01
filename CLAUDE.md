@@ -6,7 +6,7 @@ Migrated from React Native (backup outside repo: `D:\nz-citizen-mobile-rn-backup
 ## Commands
 - `flutter analyze` (must be clean), `flutter test` (70+ tests), `flutter build apk --release --no-pub --target-platform android-x64` (emulator).
 - Emulator: AVD `Pixel_7_API_35`. **Use release builds on it** (debug JIT hangs on the launch screen). adb: `%LOCALAPPDATA%/Android/Sdk/platform-tools/adb.exe`.
-- Android build needs AGP 8.3.2 / Gradle 8.6 / Kotlin 1.9.22 (already set). C: drive is nearly full; keep it free.
+- Android build: Flutter 3.50.1, AGP 9.3.1 / Gradle 9.5.0 / Kotlin 2.4.20 / Java 17 (already set); `kotlin.incremental=false` in android/gradle.properties because the pub cache is on C: and the project on D: (Kotlin incremental caches fail across drive letters). C: drive is nearly full; keep it free.
 - Do NOT run `dart format lib` carelessly (it rewrites everything); never kill unrelated processes.
 
 ## Architecture (lib/)
@@ -46,3 +46,6 @@ See `docs/REDESIGN_PROGRESS.md` for the live checklist.
 
 ## Performance (see docs/PERFORMANCE.md)
 - Release: `flutter build appbundle --release --obfuscate --split-debug-info=build/symbols` (keep build/symbols per release). Content JSON is parsed on a worker isolate; wheels/ring/Reveal have RepaintBoundary; trip impact preview is cached.
+
+## Home screen widget (see docs/WIDGETS.md)
+- Flutter pushes a snapshot (lib/features/widget/widget_sync.dart) over channel `nz.citizenship/widget`; Android (widget/*.kt, RemoteViews) and iOS (ios/CitizenshipWidget, needs one-time Xcode target setup) only render it. No second eligibility engine. Gradle needs JAVA_HOME=D:/app project/android/jbr when run outside Flutter. JVM tests: `cd android && ./gradlew.bat :app:testDebugUnitTest`.

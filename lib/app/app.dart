@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/dashboard/services/eligibility.dart';
 import '../features/profile/services/profile_state.dart';
+import '../features/widget/widget_sync.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 
@@ -26,8 +27,22 @@ class _CitizenshipAppState extends ConsumerState<CitizenshipApp> {
   void initState() {
     super.initState();
     // When the app returns to the foreground the date may have changed: recalculate every countdown.
-    _lifecycle = AppLifecycleListener(
-        onResume: () => ref.read(todayProvider.notifier).refresh());
+    _lifecycle = AppLifecycleListener(onResume: () {
+      ref.read(todayProvider.notifier).refresh();
+      syncWidget(ref);
+      _openWidgetRoute();
+    });
+    // First frame: publish the current state to the home screen widget and honour a widget tap that launched the app.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      syncWidget(ref);
+      _openWidgetRoute();
+    });
+  }
+
+  /// A tap on the home screen widget asks for a screen ('/dashboard', or '/residency' when setup is incomplete).
+  Future<void> _openWidgetRoute() async {
+    final route = await ref.read(widgetBridgeProvider).consumeLaunchRoute();
+    if (route != null && mounted) _router.go(route);
   }
 
   @override
@@ -40,8 +55,12 @@ class _CitizenshipAppState extends ConsumerState<CitizenshipApp> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<bool>(profileProvider.select((p) => p.onboarded),
-        (_, __) => _routerRefresh.value++);
+    ref.listen<bool>(profileProvider.select((p) => p.onboarded), (_, __) {
+      _routerRefresh.value++;
+      syncWidget(ref);
+    });
+    // Whenever the engine's result changes (residency or trips edited, midnight roll), refresh the widget.
+    ref.listen(eligibilityProvider, (_, __) => syncWidget(ref));
     return MaterialApp.router(
       title: 'CitizenshipNZ',
       debugShowCheckedModeBanner: false,

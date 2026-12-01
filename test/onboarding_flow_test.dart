@@ -113,7 +113,7 @@ void main() {
     expect(find.textContaining('Estimate only'), findsOneWidget);
     expect(find.text('Physical presence'), findsOneWidget);
     expect(find.text('Plan a trip'), findsOneWidget);
-    expect(find.text('Dashboard'), findsWidgets);
+    expect(find.bySemanticsLabel('Dashboard, tab 1 of 5'), findsOneWidget);
     expect(c.read(profileProvider).onboarded, isTrue);
 
     // Restart: same storage, new app. Lands on the dashboard, never on onboarding.
@@ -124,7 +124,7 @@ void main() {
     expect(find.text('Get started'), findsNothing);
 
     // Profile tab: reset returns to onboarding
-    await tester.tap(find.text('Profile').last);
+    await tester.tap(find.bySemanticsLabel('Profile, tab 5 of 5'));
     await tester.pumpAndSettle();
     final reset = find.text('Reset profile and start again');
     await tester.ensureVisible(reset);
@@ -159,23 +159,23 @@ void main() {
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Get started'), findsNothing);
 
-    await tester.tap(find.text('History').last);
+    await tester.tap(find.bySemanticsLabel('History, tab 2 of 5'));
     await tester.pumpAndSettle();
     expect(find.text('Time outside New Zealand'), findsOneWidget);
     expect(find.bySemanticsLabel('Edit trip 1'), findsOneWidget);
     expect(find.text('Add a trip'), findsOneWidget);
 
-    await tester.tap(find.text('Planner').last);
+    await tester.tap(find.bySemanticsLabel('Planner, tab 3 of 5'));
     await tester.pumpAndSettle();
     expect(find.text('Plan before you book'), findsOneWidget);
     expect(find.text('Plan a future trip'), findsOneWidget);
     expect(find.textContaining('This trip alone'), findsOneWidget);
 
-    await tester.tap(find.text('Guides').last);
+    await tester.tap(find.bySemanticsLabel('Guides, tab 4 of 5'));
     await tester.pumpAndSettle();
     expect(find.text('Explore'), findsOneWidget);
 
-    await tester.tap(find.text('Profile').last);
+    await tester.tap(find.bySemanticsLabel('Profile, tab 5 of 5'));
     await tester.pumpAndSettle();
     expect(find.text('First name'), findsOneWidget);
   });
@@ -207,7 +207,7 @@ void main() {
       'Guides',
       'Profile'
     ]) {
-      await tester.tap(find.text(tab).last);
+      await tester.tap(find.bySemanticsLabel(RegExp('^$tab, tab ')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'overflow on $tab');
     }
@@ -327,5 +327,55 @@ void main() {
     // more trips can be added
     expect(find.text('Add another trip'), findsOneWidget);
     expect(c.read(calculatorProvider).trips.length, 1);
+  });
+
+  testWidgets('the real shell: bar goes compact on scroll down, expands on scroll up, and every tab still works', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      'cnz.profile.v1': '{"onboarded":true,"firstName":"","email":"","noTravel":false}',
+      'cnz.calculator.v1': '{"visaIso":"2021-06-15","trips":[{"id":"a","departure":"2023-03-01","return":"2023-03-20"}]}',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final c = await _container(prefs, tester);
+    await _boot(tester, c);
+
+    double barHeight() => tester.getCenter(find.bySemanticsLabel('Profile, tab 5 of 5')).dx - tester.getCenter(find.bySemanticsLabel('Dashboard, tab 1 of 5')).dx; // tab spread: wide when expanded, narrow in the pill
+    final full = barHeight();
+
+    // Dashboard: scroll down -> compact (never hidden), scroll up -> back to the exact original height
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    final small = barHeight();
+    expect(small, lessThan(full));
+    expect(small, greaterThan(150));
+    expect(find.bySemanticsLabel(RegExp(r', tab \d of 5')), findsNWidgets(5), reason: 'all five destinations stay available in the icon-only pill');
+    await tester.drag(find.byType(ListView).first, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(barHeight(), full);
+
+    // compact again, then tap each destination: it navigates and the bar returns to full size
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(barHeight(), lessThan(full));
+    await tester.tap(find.bySemanticsLabel('History, tab 2 of 5'));
+    await tester.pumpAndSettle();
+    expect(find.text('Time outside New Zealand'), findsOneWidget);
+    expect(barHeight(), full);
+    await tester.tap(find.bySemanticsLabel('Planner, tab 3 of 5'));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan before you book'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Guides, tab 4 of 5'));
+    await tester.pumpAndSettle();
+    expect(find.text('Explore'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Profile, tab 5 of 5'));
+    await tester.pumpAndSettle();
+    expect(find.text('First name'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Dashboard, tab 1 of 5'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 }

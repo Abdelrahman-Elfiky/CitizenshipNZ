@@ -16,3 +16,9 @@ subprojects {
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }
+
+// The release-only "vital" lint pass crashes inside AGP 9's lint on some plugins (NoSuchMethodError in its Java
+// parser, seen on url_launcher_android). It only re-checks a few lint rules, so skip it for release builds.
+gradle.taskGraph.whenReady { graph ->
+    graph.allTasks.findAll { it.name.startsWith('lintVital') }.each { it.enabled = false }
+}

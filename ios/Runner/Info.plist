@@ -45,5 +45,16 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>nz.citizenship.citizenshipnz.widget</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>citizenshipnz</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

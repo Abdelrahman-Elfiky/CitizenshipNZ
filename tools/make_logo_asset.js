@@ -74,7 +74,8 @@ function decode(file) {
 
 const { w, h, px } = decode(SRC);
 if (w !== h) throw new Error('expected a square source');
-const k = w / OUT, out = Buffer.alloc(OUT * OUT * 4);
+function downscale(OUT) {
+  const k = w / OUT, out = Buffer.alloc(OUT * OUT * 4);
 for (let y = 0; y < OUT; y++) {
   for (let x = 0; x < OUT; x++) {
     let r = 0, g = 0, b = 0, a = 0, n = 0;
@@ -89,5 +90,12 @@ for (let y = 0; y < OUT; y++) {
     out[o + 3] = Math.round(a / n);
   }
 }
-fs.writeFileSync(DST, encode(OUT, out));
+  return encode(OUT, out);
+}
+
+fs.writeFileSync(DST, downscale(OUT));
 console.log('wrote', path.relative(ROOT, DST), fs.statSync(DST).size, 'bytes');
+// Android widget copy: shown at about 22-28 dp, so 192 px is plenty (and it keeps the widget resource small)
+const WIDGET = path.join(ROOT, 'android', 'app', 'src', 'main', 'res', 'drawable-nodpi', 'widget_kiwi.png');
+fs.writeFileSync(WIDGET, downscale(192));
+console.log('wrote', path.relative(ROOT, WIDGET), fs.statSync(WIDGET).size, 'bytes');

@@ -48,3 +48,5 @@ Rules: keep engine/architecture; no new calculation logic; analyze clean; tests 
 - [x] Round 5 verified on emulator (welcome, date step, results, dashboard, profile, nav). Restored onboarding 'Add a trip' button after build (not yet re-verified on device).
 - Bugfix round: onboarding travel step has explicit Add trip + empty state + Skip; name field hardened (footer collapses with keyboard, manual keyboard dismissal, autocorrect on for names). Tests added.
 - Perf pass done: sizes -5.8..-6.8%, isolate content parse, RepaintBoundary, trip impact cache. Runtime metrics NOT measured (emulator unusable). See docs/PERFORMANCE.md
+- Widget feature: Flutter sync + Android AppWidget done and unit-tested; iOS sources written but untested (needs Xcode target); no on-device widget verification (emulator would not boot).
+- Nav: adaptive compact bar (nav_compact.dart, nav_bar.dart, shell.dart). Size: localeFilters en, widget logo 192px, lintVital disabled for release (AGP9 lint crash). Release arm64 APK 17.72MB -> 17.68MB (libs now stored uncompressed under AGP 9).
