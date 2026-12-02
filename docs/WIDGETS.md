@@ -103,3 +103,15 @@ Verified here: Flutter unit tests of the snapshot mapping (`test/widget_snapshot
 the widget's date logic (`WidgetStoreTest`: leap years, last day, eligibility boundary, states, clamping); the Android
 app compiles and builds with the widgets in the manifest. See the final report for what was and was not run on a device.
 Not verified: anything on iOS (no macOS/Xcode available); Android launcher rendering on a physical phone.
+
+## iOS startup crash fix: UIScene and implicit engine (not yet built or tested on a Mac)
+
+Changed: `ios/Runner/AppDelegate.swift` (plugins registered in `didInitializeImplicitFlutterEngine`; widget channel and deep links in `WidgetBridge`) and `ios/Runner/Info.plist` (`UIApplicationSceneManifest`, delegate class `FlutterSceneDelegate`, so no new file or `project.pbxproj` edit).
+
+On the Mac:
+1. `flutter --version` shows 3.50.1, then `flutter clean`, `flutter pub get`, `flutter build ios --debug`.
+2. Check `git diff ios/` before and after: Flutter may itself update the Xcode project. Keep local signing, widget target, App Group and entitlement settings.
+3. iPhone 11 (iOS 18.5), debug and release: app launches; saved data persists after relaunch; external links open.
+4. Widget: it updates after changing the residency date.
+5. Widget taps, for both dashboard and residency: app killed (cold start), app in background, app in foreground. Each must open the right screen, with no error page.
+6. iOS 27 simulator: the app launches without the UIScene crash.

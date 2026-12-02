@@ -3,39 +3,50 @@ import UIKit
 import WidgetKit
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   /// App Group shared with the CitizenshipWidget extension (enable the capability on both targets).
   static let appGroup = "group.nz.citizenship.citizenshipnz"
   static let snapshotKey = "cnz.widget.snapshot"
-  private static let widgetHosts: Set<String> = ["dashboard", "residency"]
 
-  /// Screen requested by a tapped widget (citizenshipnz://dashboard or citizenshipnz://residency), handed to Flutter once.
-  private var pendingRoute: String?
-
-  private var widgetChannel: FlutterMethodChannel?
+  /// Exists from launch so a route can be held even before the Flutter engine is ready.
+  private let widgetBridge = WidgetBridge()
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
-    configureWidgetChannel()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  /// Creates the widget channel once. The messenger comes from a plugin registrar (always available after plugin
-  /// registration); the root view controller is only a fallback, because it can still be nil at launch.
-  private func configureWidgetChannel() {
-    guard widgetChannel == nil else { return }
-    let messenger: FlutterBinaryMessenger
-    if let m = registrar(forPlugin: "nz.citizenship.widget-bridge")?.messenger() {
-      messenger = m
-    } else if let controller = window?.rootViewController as? FlutterViewController {
-      messenger = controller.binaryMessenger
-    } else {
-      return
+  /// Plugins must be registered here, once the engine created by Main.storyboard exists. With the UIScene
+  /// lifecycle there is no engine yet in didFinishLaunching, and registering there crashes at startup.
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "nz.citizenship.widget-bridge") {
+      widgetBridge.attach(to: registrar)
     }
-    let channel = FlutterMethodChannel(name: "nz.citizenship/widget", binaryMessenger: messenger)
+  }
+
+  /// Widget taps on systems without scenes (iOS 12). With scenes, iOS calls the scene methods on WidgetBridge instead.
+  override func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+    if widgetBridge.handle(url) {
+      return true
+    }
+    return super.application(app, open: url, options: options)
+  }
+}
+
+/// The home screen widget channel and its deep links (citizenshipnz://dashboard, citizenshipnz://residency).
+/// Kept in this file so the Xcode project needs no new source file.
+final class WidgetBridge: NSObject {
+  private static let widgetHosts: Set<String> = ["dashboard", "residency"]
+
+  /// Screen requested by a tapped widget, handed to Flutter once.
+  private var pendingRoute: String?
+  private var channel: FlutterMethodChannel?
+
+  func attach(to registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "nz.citizenship/widget", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
       case "update":
@@ -55,29 +66,57 @@ import WidgetKit
         result(FlutterMethodNotImplemented)
       }
     }
-    widgetChannel = channel
+    self.channel = channel
+    if #available(iOS 13.0, *) {
+      registrar.addSceneDelegate(self)
+    }
   }
 
-  /// Widget taps arrive as citizenshipnz://<route>.
-  override func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-    if url.scheme == "citizenshipnz", let host = url.host, AppDelegate.widgetHosts.contains(host) {
-      pendingRoute = "/" + host
-      configureWidgetChannel()
-      pushPendingRoute()
-      return true
+  /// Accepts only the widget's own URLs. Returns true when the URL was one of them.
+  func handle(_ url: URL) -> Bool {
+    guard url.scheme == "citizenshipnz", let host = url.host, WidgetBridge.widgetHosts.contains(host) else {
+      return false
     }
-    return super.application(app, open: url, options: options)
+    pendingRoute = "/" + host
+    pushPendingRoute()
+    return true
   }
 
   /// Warm start: hand the route to Flutter immediately instead of waiting for it to poll on resume (which can run
   /// before this callback and miss the route). It stays pending until Dart confirms it accepted it, so a cold start
   /// (Dart handler not installed yet) or a rejected route falls back to "consumeLaunchRoute".
   private func pushPendingRoute() {
-    guard let route = pendingRoute, let channel = widgetChannel else { return }
+    guard let route = pendingRoute, let channel = channel else { return }
     channel.invokeMethod("openRoute", arguments: route) { [weak self] result in
       if let handled = result as? Bool, handled, self?.pendingRoute == route {
         self?.pendingRoute = nil
       }
     }
+  }
+}
+
+/// Returning true for a widget URL keeps Flutter's own deep linking from also routing the raw URL.
+@available(iOS 13.0, *)
+extension WidgetBridge: FlutterSceneLifeCycleDelegate {
+  /// Cold start from a widget tap.
+  func scene(
+    _ scene: UIScene,
+    willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions?
+  ) -> Bool {
+    var handled = false
+    for context in connectionOptions?.urlContexts ?? [] {
+      if handle(context.url) { handled = true }
+    }
+    return handled
+  }
+
+  /// Widget tap while the app is already running or in the background.
+  func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) -> Bool {
+    var handled = false
+    for context in URLContexts {
+      if handle(context.url) { handled = true }
+    }
+    return handled
   }
 }
