@@ -8,6 +8,7 @@ import '../../../core/providers.dart';
 import '../../../core/utils/blocks_util.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/controls.dart';
+import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/pages.dart';
 import '../widgets/guide_card.dart';
 
@@ -22,6 +23,18 @@ class _GuidesScreenState extends ConsumerState<GuidesScreen> {
   String _query = '';
   String _cat = 'all';
 
+  /// Selects a category and brings its chip to the middle of the row, so the selection is always in view.
+  void _select(String id, BuildContext chip) {
+    setState(() => _cat = id);
+    final box = chip.findRenderObject();
+    if (box == null) return;
+    // only the chip row scrolls; the page stays where it is
+    Scrollable.of(chip).position.ensureVisible(box,
+        alignment: 0.5,
+        duration: reduceMotion(context) ? Duration.zero : AppMotion.base,
+        curve: AppMotion.emphasized);
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(contentProvider).requireValue.guides;
@@ -32,26 +45,8 @@ class _GuidesScreenState extends ConsumerState<GuidesScreen> {
                 matchesQuery('${g.title} ${g.desc} ${g.heading}', _query)))
           g,
     ];
-    return StackPage(
-      title: 'Guides',
-      children: [
-        SearchField(
-            hint: 'Search guides',
-            onChanged: (v) => setState(() => _query = v)),
-        ChipRow(children: [
-          AppChip(
-              label: 'All',
-              active: _cat == 'all',
-              count: data.guides.length,
-              onTap: () => setState(() => _cat = 'all')),
-          for (final c in data.categories)
-            AppChip(
-                label: c.title,
-                active: _cat == c.id,
-                count: data.guides.where((g) => g.category == c.id).length,
-                onTap: () => setState(() => _cat = c.id)),
-        ]),
-        AppCard(
+    final selected = data.categories.where((c) => c.id == _cat).firstOrNull;
+    final checklist = AppCard(
           kind: CardKind.brand,
           onTap: () => context.push('/checklist'),
           semanticLabel: 'Open your citizenship document checklist',
@@ -69,7 +64,32 @@ class _GuidesScreenState extends ConsumerState<GuidesScreen> {
                   ]),
             ),
           ]),
-        ),
+        );
+    // When browsing one category or searching, the results come first; the checklist card follows them.
+    final focused = selected != null || _query.trim().isNotEmpty;
+    return StackPage(
+      title: 'Guides',
+      children: [
+        SearchField(
+            hint: 'Search guides',
+            onChanged: (v) => setState(() => _query = v)),
+        ChipRow(children: [
+          Builder(
+              builder: (chip) => AppChip(
+                  label: 'All',
+                  active: _cat == 'all',
+                  count: data.guides.length,
+                  onTap: () => _select('all', chip))),
+          for (final c in data.categories)
+            Builder(
+                builder: (chip) => AppChip(
+                    label: c.title,
+                    active: _cat == c.id,
+                    count: data.guides.where((g) => g.category == c.id).length,
+                    onTap: () => _select(c.id, chip))),
+        ]),
+        if (!focused) checklist,
+        if (selected != null) SectionHeader(selected.title),
         if (list.isEmpty)
           EmptyState(
             icon: Icons.search_off_rounded,
@@ -93,6 +113,7 @@ class _GuidesScreenState extends ConsumerState<GuidesScreen> {
                     categories: data.categories,
                     onTap: () => context.push('/guides/${g.slug}'))),
         ],
+        if (focused) checklist,
       ],
     );
   }

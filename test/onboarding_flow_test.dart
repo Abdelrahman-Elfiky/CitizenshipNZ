@@ -6,8 +6,10 @@ import 'package:citizenshipnz/features/calculator/services/dates.dart';
 import 'package:citizenshipnz/features/dashboard/services/eligibility.dart';
 import 'package:citizenshipnz/features/profile/services/profile_state.dart';
 import 'package:flutter/material.dart';
+import 'wheel_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'welcome_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Today extends TodayNotifier {
@@ -50,22 +52,25 @@ void main() {
     await _boot(tester, c);
 
     // Step 1: welcome
+    await passWelcome(tester);
     expect(find.text('Know exactly when you can apply'),
         findsOneWidget);
     expect(find.text('Get started'), findsOneWidget);
+    await passWelcome(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
 
     // Step 2: residency. The page opens on 01 / 01 / 2022, a real saved value, so there is no empty-date error.
-    expect(find.text('When did you become a resident?'), findsOneWidget);
-    expect(find.text('01 / 01 / 2022'), findsOneWidget);
+    expect(find.byKey(const ValueKey('wheel-day')), findsOneWidget);
+    expect(find.text('When did you become a resident?'), findsNothing); // no title above the wheel
+    expect(wheelsShow(tester), '01 / 01 / 2022');
     expect(c.read(calculatorProvider).visaIso, '2022-01-01');
     expect(find.text('Enter the date your resident visa was granted.'), findsNothing);
     // Rolling the day wheel one notch replaces the default (1 Jan -> 2 Jan).
     expect(find.byKey(const ValueKey('wheel-day')), findsOneWidget);
     await tester.drag(find.byKey(const ValueKey('wheel-day')), const Offset(0, -56));
     await tester.pumpAndSettle();
-    expect(find.text('02 / 01 / 2022'), findsOneWidget);
+    expect(wheelsShow(tester), '02 / 01 / 2022');
     expect(c.read(calculatorProvider).visaIso, '2022-01-02');
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
@@ -137,6 +142,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('RESET'));
     await tester.pumpAndSettle();
+    expect(find.text('Continue as Guest'), findsOneWidget, reason: 'reset returns to the welcome screen');
+    await passWelcome(tester);
     expect(find.text('Know exactly when you can apply'),
         findsOneWidget);
     expect(c.read(profileProvider).onboarded, isFalse);
@@ -219,8 +226,11 @@ void main() {
     // Onboarding steps on the same small screen
     c.read(profileProvider.notifier).resetAll();
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'overflow on the account welcome');
+    await passWelcome(tester);
     expect(find.text('Get started'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'overflow on welcome');
+    await passWelcome(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'overflow on residency');
@@ -260,6 +270,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final c = await _container(prefs, tester);
     await _boot(tester, c);
+    await passWelcome(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const ValueKey('wheel-day')), 80, scrollable: find.byType(Scrollable).first);
@@ -303,6 +314,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final c = await _container(prefs, tester);
     await _boot(tester, c);
+    await passWelcome(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     await tester.drag(find.byKey(const ValueKey('wheel-day')), const Offset(0, -56));

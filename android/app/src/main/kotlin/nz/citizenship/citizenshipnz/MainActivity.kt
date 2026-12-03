@@ -13,11 +13,19 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "nz.citizenship/widget"
     }
 
+    private val avatarPicker by lazy { AvatarPicker(this) }
+
+    @Deprecated("FlutterActivity has no activity-result API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!avatarPicker.onActivityResult(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
+    }
+
     /** Screen requested by a tapped home screen widget; handed to Flutter once, then cleared. */
     private var pendingRoute: String? = null
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
+        DebugLeftovers.removeIfRelease(applicationContext)
         pendingRoute = intent?.getStringExtra(EXTRA_ROUTE)
     }
 
@@ -28,6 +36,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AvatarPicker.CHANNEL).setMethodCallHandler(avatarPicker)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 // The Flutter app pushes the snapshot it calculated; cache it and redraw every widget.

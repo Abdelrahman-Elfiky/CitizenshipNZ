@@ -31,8 +31,9 @@ class StackPage extends StatelessWidget {
     final body = scrollable
         ? ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(
-                AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xxxl),
+            // the bottom inset (system bar, or the floating navigation bar) is scroll space, not a blank strip
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg,
+                AppSpace.xxxl + (footer == null ? MediaQuery.paddingOf(context).bottom : 0)),
             children: [
               for (var i = 0; i < children.length; i++)
                 Padding(
@@ -46,7 +47,7 @@ class StackPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(title), actions: actions, leading: leading),
       body: SafeArea(
-        bottom: footer == null,
+        bottom: footer == null && !scrollable,
         child: Center(
             child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: maxContentWidth),
@@ -128,8 +129,8 @@ class TabPage extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: maxContentWidth),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.xxxl),
+                padding: EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg,
+                    AppSpace.xxxl + MediaQuery.paddingOf(context).bottom),
                 child: Column(children: [
                   for (var i = 0; i < children.length; i++)
                     Padding(

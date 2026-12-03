@@ -6,13 +6,10 @@ import '../../app/theme/app_typography.dart';
 import '../../features/calculator/services/dates.dart';
 import 'wheel_date_picker.dart';
 
-const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const _periwinkle = Color(0xFF8FA2FF);
-
-/// A full-screen date step, split in two: a navy header with the title, description and a large live preview of the
-/// chosen date, and a light panel with the number wheels. Everything is visible immediately: there is no field to tap
-/// first. [actions] sit at the bottom. Set [safeTop] when the stage is the whole screen (adds the status-bar inset).
-class ImmersiveDateStage extends StatefulWidget {
+/// A full-screen date step in which the scroll wheel is the only date element: nothing is shown above it. The
+/// explanation and any error sit underneath, and [actions] at the bottom. [title] names the control for screen readers.
+/// Set [safeTop] when the stage is the whole screen (adds the status-bar inset).
+class ImmersiveDateStage extends StatelessWidget {
   const ImmersiveDateStage({
     super.key,
     required this.title,
@@ -43,118 +40,65 @@ class ImmersiveDateStage extends StatefulWidget {
   final bool safeTop;
 
   @override
-  State<ImmersiveDateStage> createState() => _ImmersiveDateStageState();
-}
-
-class _ImmersiveDateStageState extends State<ImmersiveDateStage> {
-  late DateTime _preview = widget.value.isNotEmpty && isValidIsoDate(widget.value) ? isoToLocalDate(widget.value) : widget.initial;
-
-  @override
   Widget build(BuildContext context) {
-    final chosen = widget.value.isNotEmpty && isValidIsoDate(widget.value);
-    final short = MediaQuery.sizeOf(context).height < 700;
-    final top = widget.safeTop ? MediaQuery.paddingOf(context).top : 0.0;
+    final chosen = value.isNotEmpty && isValidIsoDate(value);
+    final short = MediaQuery.sizeOf(context).height < 700; // fewer wheel rows on small screens
+    final top = safeTop ? MediaQuery.paddingOf(context).top : 0.0;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final header = Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(color: AppColors.nav, borderRadius: BorderRadius.vertical(bottom: Radius.circular(28))),
-        padding: EdgeInsets.fromLTRB(AppSpace.xl, top + AppSpace.sm, AppSpace.xl, AppSpace.xl),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (widget.leading != null) widget.leading!,
-          Semantics(header: true, child: Text(widget.title, style: AppText.h1.copyWith(color: Colors.white))),
-          const SizedBox(height: 6),
-          Text(widget.description, style: AppText.small.copyWith(color: AppColors.onDarkMuted, fontSize: 14, height: 1.45)),
-          SizedBox(height: short ? 14 : 22),
-          _BigDate(date: _preview, chosen: chosen),
-        ]),
-      );
-    final bodyChildren = <Widget>[
-            WheelDateSelector(
-              value: chosen ? isoToLocalDate(widget.value) : null,
-              initial: widget.initial,
-              min: widget.min,
-              max: widget.max,
-              showReadout: false,
-              compact: short,
-              onPreview: (d) {
-                if (d != _preview) setState(() => _preview = d);
-              },
-              onChanged: (d) => widget.onChanged(dateToIso(d)),
-            ),
-            const SizedBox(height: 12),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: widget.error != null
-                  ? Semantics(
-                      key: const ValueKey('err'),
-                      liveRegion: true,
-                      child: Row(children: [
-                        const Icon(Icons.error_outline_rounded, size: 18, color: AppColors.danger),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(widget.error!, style: AppText.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w600))),
-                      ]),
-                    )
-                  : (widget.hint != null ? Text(widget.hint!, key: const ValueKey('hint'), style: AppText.small) : const SizedBox.shrink(key: ValueKey('none'))),
-            ),
-    ];
     return ColoredBox(
       color: AppColors.pageBg,
       child: Column(children: [
-      Expanded(
-        child: short
-            ? ListView(padding: EdgeInsets.zero, children: [header, Padding(padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: bodyChildren))])
-            : Column(children: [
-                header,
-                Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md), children: bodyChildren)),
-              ]),
-      ),
-      Container(
-        color: AppColors.pageBg,
-        padding: EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.sm, AppSpace.xl, AppSpace.lg + bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, children: widget.actions),
-      ),
-    ]));
-  }
-}
-
-/// Large live preview inside the navy header: weekday, day (56), month (22) and year (18). Each part rolls when it
-/// changes. Dimmed while no date has been chosen yet.
-class _BigDate extends StatelessWidget {
-  const _BigDate({required this.date, required this.chosen});
-  final DateTime date;
-  final bool chosen;
-
-  Widget _roll(String text, TextStyle style, {Alignment alignment = Alignment.centerLeft}) => AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, 0.35), end: Offset.zero).animate(a), child: child)),
-        layoutBuilder: (cur, prev) => Stack(alignment: alignment, children: [...prev, if (cur != null) cur]),
-        child: FittedBox(key: ValueKey(text), fit: BoxFit.scaleDown, alignment: alignment, child: Text(text, style: style)),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      label: chosen ? 'Selected date ${_weekdays[date.weekday - 1]} ${formatLong(dateToIso(date))}' : 'No date chosen yet. Roll the wheels to choose.',
-      child: ExcludeSemantics(
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 250),
-          opacity: chosen ? 1 : 0.55,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(chosen ? '${_weekdays[date.weekday - 1]}, ${formatLong(dateToIso(date))}'.toUpperCase() : 'NOT SET YET', style: AppText.label.copyWith(color: _periwinkle)),
-            const SizedBox(height: 4),
-            SizedBox(
-              height: 56,
-              child: _roll('${'${date.day}'.padLeft(2, '0')} / ${'${date.month}'.padLeft(2, '0')} / ${date.year}',
-                  const TextStyle(fontFamily: AppText.family, fontSize: 44, height: 1.1, fontWeight: FontWeight.w800, color: Colors.white, fontFeatures: [FontFeature.tabularFigures()])),
+        if (leading != null) Padding(padding: EdgeInsets.fromLTRB(AppSpace.lg, top + AppSpace.sm, AppSpace.lg, 0), child: leading),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.md),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Semantics(
+                      container: true,
+                      explicitChildNodes: true,
+                      label: title,
+                      child: WheelDateSelector(
+                        value: chosen ? isoToLocalDate(value) : null,
+                        initial: initial,
+                        min: min,
+                        max: max,
+                        compact: short,
+                        onChanged: (d) => onChanged(dateToIso(d)),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+                    if (error != null) ...[
+                      Semantics(
+                        liveRegion: true,
+                        child: Row(children: [
+                          const Icon(Icons.error_outline_rounded, size: 18, color: AppColors.danger),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(error!, style: AppText.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w600))),
+                        ]),
+                      ),
+                      const SizedBox(height: AppSpace.sm),
+                    ],
+                    Text(description, textAlign: TextAlign.center, style: AppText.small.copyWith(height: 1.45)),
+                    if (hint != null) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      Text(hint!, textAlign: TextAlign.center, style: AppText.small),
+                    ],
+                  ]),
+                ),
+              ),
             ),
-            const SizedBox(height: 2),
-            Text('DD / MM / YYYY', style: AppText.label.copyWith(color: Colors.white.withOpacity(0.6), fontSize: 11)),
-          ]),
+          ),
         ),
-      ),
+        Container(
+          color: AppColors.pageBg,
+          padding: EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.sm, AppSpace.xl, AppSpace.lg + bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, children: actions),
+        ),
+      ]),
     );
   }
 }

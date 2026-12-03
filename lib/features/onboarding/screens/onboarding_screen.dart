@@ -111,7 +111,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = _step <= 1 || _step == 5;
+    final dark = _step == 0 || _step == 5;
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -122,7 +122,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         child: Scaffold(
           backgroundColor: dark ? AppColors.nav : AppColors.pageBg,
           body: SafeArea(
-            bottom: _step > 1 && _step != 5,
+            bottom: _step > 1 && _step != 5, // the date step pads its own footer
             child: Column(children: [
               _Header(
                   step: _step,

@@ -14,8 +14,8 @@ const navItems = [
 
 /// Adaptive navigation.
 ///
-/// Expanded (normal): a clean, flat, edge-to-edge white bar with a single hairline on top and five evenly spaced
-/// line icons. The active destination is a filled navy icon with a small brand dot under it; the rest are quiet
+/// Expanded (normal): a clean, flat white bar with a hairline border, inset from the screen edges, with five evenly
+/// spaced line icons. The active destination is a filled navy icon with a small brand dot under it; the rest are quiet
 /// outlines. No labels, capsules, shadows or extra chrome (every destination keeps its spoken label for screen readers).
 ///
 /// Compact ([compact] true, used while scrolling down): a floating navy pill, centred, icon-only, with a short brand
@@ -30,7 +30,9 @@ class FloatingNavBar extends StatelessWidget {
   static const _barExpanded = 56.0;
   static const _barCompact = 44.0;
   static const _pillWidth = 248.0;
-  static const _sidePadCompact = 14.0;
+  static const _sidePad = 16.0;
+  static const _bottomPad = 8.0;
+  static const _maxWidth = 440.0;
 
   static double _l(double a, double b, double t) => a + (b - a) * t;
 
@@ -38,9 +40,10 @@ class FloatingNavBar extends StatelessWidget {
   @visibleForTesting
   static double heightFor(double t) => _l(_barExpanded, _barCompact, t);
 
-  /// Bar height plus its outer vertical margins (none when expanded and edge-to-edge). Exposed for tests.
+  /// Bar height plus its outer vertical margins. The same in both states, so pages never jump while the bar changes.
+  /// Exposed for tests.
   @visibleForTesting
-  static double outerHeightFor(double t) => heightFor(t) + _l(0, 4, t) + _l(0, 8, t);
+  static double outerHeightFor(double t) => heightFor(t) + _l(0, _barExpanded - _barCompact, t) + _bottomPad;
 
   @override
   Widget build(BuildContext context) {
@@ -56,14 +59,17 @@ class FloatingNavBar extends StatelessWidget {
         curve: Curves.easeOutCubic,
         builder: (context, t, _) {
           final barH = _l(_barExpanded, _barCompact, t);
-          return ColoredBox(
-            // white extends under the system gesture area when expanded; the page colour shows around the floating pill
-            color: Color.lerp(AppColors.surface, AppColors.pageBg, t)!,
-            child: SafeArea(
+          // nothing is painted around the bar: the page shows through on every side
+          return SafeArea(
               top: false,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(_l(0, _sidePadCompact, t), _l(0, 4, t), _l(0, _sidePadCompact, t), _l(0, 8, t)),
-                child: SizedBox(
+                padding: EdgeInsets.fromLTRB(_sidePad, _l(0, _barExpanded - _barCompact, t), _sidePad, _bottomPad),
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _maxWidth),
+                    child: SizedBox(
+                  width: double.infinity,
                   height: barH,
                   child: LayoutBuilder(builder: (context, c) {
                     final barW = _l(c.maxWidth, _pillWidth, t);
@@ -74,16 +80,15 @@ class FloatingNavBar extends StatelessWidget {
                     final dotH = _l(5, 3, t);
                     return Stack(clipBehavior: Clip.none, children: [
                       Positioned(
-                        // when flat, the side/bottom hairlines are pushed 1 px off-screen so only the top line shows
-                        left: left - (1 - t),
-                        width: barW + 2 * (1 - t),
+                        left: left,
+                        width: barW,
                         top: 0,
-                        bottom: -(1 - t),
+                        bottom: 0,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: Color.lerp(AppColors.surface, AppColors.nav, t),
-                            borderRadius: BorderRadius.circular(_l(0, 22, t)),
-                            // uniform border (required with rounded corners): hairline-grey when flat, dark track when floating
+                            borderRadius: BorderRadius.circular(22),
+                            // uniform border (required with rounded corners): hairline-grey when flat, dark track when compact
                             border: Border.all(color: Color.lerp(AppColors.line, AppColors.darkTrack, t)!),
                             boxShadow: [BoxShadow(color: Color.fromRGBO(0x0B, 0x1B, 0x33, 0.3216 * t), blurRadius: 26, offset: const Offset(0, 10))],
                           ),
@@ -115,10 +120,11 @@ class FloatingNavBar extends StatelessWidget {
                         ),
                     ]);
                   }),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          );
+            );
         },
       ),
     );

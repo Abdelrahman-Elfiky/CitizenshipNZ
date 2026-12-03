@@ -13,7 +13,9 @@ import '../../../core/widgets/pages.dart';
 import '../../calculator/services/calculator_state.dart';
 import '../../calculator/services/dates.dart';
 import '../services/profile_state.dart';
+import '../../account/widgets/account_section.dart';
 import '../widgets/entries_section.dart';
+import '../widgets/profile_avatar.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -27,13 +29,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final ok = await confirmAction(
       context,
       title: 'Reset profile?',
-      message: 'This removes your residency date, trips, checklist progress and profile from this device, and takes you back to setup. It cannot be undone.',
+      message: 'This removes your residency date, trips, checklist progress and profile from this device, and takes you back to the start. It cannot be undone.',
       confirmLabel: 'Reset',
       destructive: true,
     );
     if (ok && mounted) {
       ref.read(profileProvider.notifier).resetAll();
-      context.go('/onboarding');
+      context.go('/welcome');
     }
   }
 
@@ -95,13 +97,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         children: [
           Reveal(
             child: Row(children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(color: AppColors.nav, shape: BoxShape.circle),
-                alignment: Alignment.center,
-                child: name.isEmpty ? const Icon(Icons.person_outline_rounded, color: Colors.white, size: 26) : Text(name.characters.first.toUpperCase(), style: AppText.h2.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
-              ),
+              ProfileAvatar(name: name),
               const SizedBox(width: 14),
               Flexible(
                 child: Container(
@@ -119,6 +115,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ]),
           ),
+          const Reveal(index: 1, child: AccountSection()),
           Reveal(
             index: 1,
             child: GroupedList(children: [
@@ -186,7 +183,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
           ),
-          const IndependenceNotice(compact: true),
         ],
       ),
     );

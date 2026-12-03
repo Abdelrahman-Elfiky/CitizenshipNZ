@@ -108,26 +108,30 @@ void main() {
     Finder fiveTabs() => find.bySemanticsLabel(RegExp(r', tab \d of 5'));
     const names = ['Dashboard', 'History', 'Planner', 'Guides', 'Profile'];
 
-    testWidgets('expanded is a flat edge-to-edge bar of five icons; compact keeps its floating pill', (tester) async {
+    testWidgets('expanded is an inset bar of five icons; compact keeps its floating pill; the height never changes', (tester) async {
       final sem = tester.ensureSemantics();
       await tester.pumpWidget(bar(compact: false));
       await tester.pumpAndSettle();
       expect(h(tester), FloatingNavBar.outerHeightFor(0));
-      expect(FloatingNavBar.outerHeightFor(0), 56, reason: 'flat bar, no margins');
+      expect(FloatingNavBar.outerHeightFor(0), 64, reason: '56 bar + 8 bottom margin');
       expect(find.byType(Icon), findsNWidgets(5));
       for (final l in names) {
         expect(find.text(l), findsNothing, reason: 'icon-only, Instagram-style');
       }
       expect(fiveTabs(), findsNWidgets(5), reason: 'every destination keeps its spoken label');
-      // edge to edge: the first and last tab centres sit at one tenth and nine tenths of the screen width
+      // not the full screen width: capped and centred, with space on both sides
       final screenW = tester.getSize(find.byType(Scaffold)).width;
-      expect(tester.getCenter(find.bySemanticsLabel('Dashboard, tab 1 of 5')).dx, closeTo(screenW * 0.1, 1));
-      expect(tester.getCenter(find.bySemanticsLabel('Profile, tab 5 of 5')).dx, closeTo(screenW * 0.9, 1));
+      final left = tester.getRect(find.bySemanticsLabel('Dashboard, tab 1 of 5')).left;
+      final right = tester.getRect(find.bySemanticsLabel('Profile, tab 5 of 5')).right;
+      expect(left, greaterThanOrEqualTo(16));
+      expect(right, lessThanOrEqualTo(screenW - 16));
+      expect((left + right) / 2, closeTo(screenW / 2, 1));
+      expect(right - left, lessThanOrEqualTo(440));
 
       await tester.pumpWidget(bar(compact: true));
       await tester.pumpAndSettle();
       expect(h(tester), FloatingNavBar.outerHeightFor(1));
-      expect(FloatingNavBar.outerHeightFor(1), 56, reason: 'compact is unchanged: 44 bar + 4 + 8 margins');
+      expect(FloatingNavBar.outerHeightFor(1), FloatingNavBar.outerHeightFor(0), reason: 'same space in both states: no layout jump');
       expect(FloatingNavBar.heightFor(1), 44);
       expect(find.byType(Icon), findsNWidgets(5));
       expect(fiveTabs(), findsNWidgets(5));

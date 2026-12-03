@@ -42,6 +42,8 @@ class _AppShellState extends State<AppShell> {
         if (!didPop && shell.currentIndex != 0) shell.goBranch(0);
       },
       child: Scaffold(
+        // Pages run behind the floating bar, so there is no empty strip beside or under it.
+        extendBody: true,
         body: NotificationListener<ScrollNotification>(
           onNotification: _compact.onScroll,
           child: _TabSettle(index: shell.currentIndex, child: shell),

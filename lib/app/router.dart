@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/about/screens/about_screen.dart';
+import '../features/account/screens/account_screens.dart';
+import '../features/account/screens/welcome_screen.dart';
 import '../features/about/screens/contact_screen.dart';
 import '../features/about/screens/legal_screens.dart';
 import '../features/about/screens/links_screen.dart';
@@ -39,7 +41,11 @@ const _openBeforeOnboarding = [
   '/terms',
   '/about',
   '/contact',
-  '/links'
+  '/links',
+  '/welcome',
+  '/account/register',
+  '/account/sign-in',
+  '/account/forgot'
 ];
 
 Page<void> _fade(GoRouterState s, Widget child) => CustomTransitionPage<void>(
@@ -53,7 +59,7 @@ Page<void> _fade(GoRouterState s, Widget child) => CustomTransitionPage<void>(
 /// [isOnboarded] is read on every navigation; [refresh] fires when it changes (for example after a profile reset),
 /// so the app returns to setup by itself and a finished profile never sees setup again.
 GoRouter buildRouter(
-        {required bool Function() isOnboarded, required Listenable refresh}) =>
+        {required bool Function() isOnboarded, required Listenable refresh, bool Function()? needsWelcome}) =>
     GoRouter(
       navigatorKey: rootNavigatorKey,
       initialLocation: '/',
@@ -62,15 +68,22 @@ GoRouter buildRouter(
         final path = state.uri.path;
         if (path == '/') return null; // the splash decides
         final onboarded = isOnboarded();
+        // A first launch with no mode chosen starts at the welcome screen; existing users never see it.
+        final welcome = !onboarded && (needsWelcome?.call() ?? false);
         if (!onboarded && !_openBeforeOnboarding.contains(path)) {
-          return '/onboarding';
+          return welcome ? '/welcome' : '/onboarding';
         }
+        if (welcome && path == '/onboarding') return '/welcome';
+        if (!welcome && path == '/welcome') return onboarded ? '/dashboard' : '/onboarding';
         if (onboarded && path == '/onboarding') return '/dashboard';
         return null;
       },
       routes: [
         GoRoute(
             path: '/', pageBuilder: (c, s) => _fade(s, const SplashScreen())),
+        GoRoute(
+            path: '/welcome',
+            pageBuilder: (c, s) => _fade(s, const AccountWelcomeScreen())),
         GoRoute(
             path: '/onboarding',
             pageBuilder: (c, s) => _fade(s, const OnboardingScreen())),
@@ -112,6 +125,12 @@ GoRouter buildRouter(
                 planned: s.uri.queryParameters['planned'] == '1'),
           ),
         ),
+        for (final (path, form) in const [
+          ('/account/register', AccountForm.register),
+          ('/account/sign-in', AccountForm.signIn),
+          ('/account/forgot', AccountForm.forgotPassword),
+        ])
+          GoRoute(path: path, parentNavigatorKey: rootNavigatorKey, builder: (c, s) => AccountFormScreen(form: form)),
         GoRoute(
             path: '/residency',
             parentNavigatorKey: rootNavigatorKey,

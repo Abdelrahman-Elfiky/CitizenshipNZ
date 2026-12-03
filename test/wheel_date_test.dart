@@ -3,6 +3,7 @@ import 'package:citizenshipnz/core/utils/wheel_date_logic.dart';
 import 'package:citizenshipnz/core/widgets/date_field.dart';
 import 'package:citizenshipnz/features/calculator/services/dates.dart';
 import 'package:flutter/material.dart';
+import 'wheel_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _min = DateTime(1990);
@@ -107,11 +108,11 @@ void main() {
       await tester.pumpWidget(host(StatefulBuilder(
         builder: (context, setState) => DateField(label: 'X', value: value, minDate: DateTime(1990), maxDate: DateTime(2026, 11, 26), onChanged: (v) => setState(() => value = v)),
       )));
-      expect(find.text('31 / 01 / 2025'), findsOneWidget);
+      expect(wheelsShow(tester), '31 / 01 / 2025');
       await tester.drag(find.byKey(const ValueKey('wheel-month')), const Offset(0, -56));
       await tester.pumpAndSettle();
       expect(value, '2025-02-28');
-      expect(find.text('28 / 02 / 2025'), findsOneWidget);
+      expect(wheelsShow(tester), '28 / 02 / 2025');
     });
 
     testWidgets('the order is DD / MM / YYYY, labelled, with numeric months, left to right', (tester) async {
@@ -119,16 +120,15 @@ void main() {
       final dd = tester.getCenter(find.text('DD')).dx, mm = tester.getCenter(find.text('MM')).dx, yyyy = tester.getCenter(find.text('YYYY')).dx;
       expect(dd, lessThan(mm));
       expect(mm, lessThan(yyyy));
-      expect(find.text('Day'), findsOneWidget);
-      expect(find.text('Month'), findsOneWidget);
-      expect(find.text('Year'), findsOneWidget);
+      // nothing sits above the wheels: the column codes are underneath them, in the same box
+      expect(tester.getRect(find.text('DD')).top, greaterThan(tester.getRect(find.byKey(const ValueKey('wheel-day'))).bottom - 1));
       // the wheels themselves sit in the same order
       final d = tester.getCenter(find.byKey(const ValueKey('wheel-day'))).dx;
       final m = tester.getCenter(find.byKey(const ValueKey('wheel-month'))).dx;
       final y = tester.getCenter(find.byKey(const ValueKey('wheel-year'))).dx;
       expect(d, lessThan(m));
       expect(m, lessThan(y));
-      expect(find.text('29 / 02 / 2024'), findsOneWidget);
+      expect(wheelsShow(tester), '29 / 02 / 2024');
       expect(find.text('Feb'), findsNothing, reason: 'months are numbers, not names');
       expect(find.text('02'), findsWidgets);
     });
@@ -138,11 +138,11 @@ void main() {
       await tester.pumpWidget(host(StatefulBuilder(
         builder: (context, setState) => DateField(label: 'X', value: value, minDate: DateTime(1990), maxDate: DateTime(2026, 11, 26), onChanged: (v) => setState(() => value = v)),
       )));
-      expect(find.text('29 / 02 / 2024'), findsOneWidget);
+      expect(wheelsShow(tester), '29 / 02 / 2024');
       await tester.drag(find.byKey(const ValueKey('wheel-year')), const Offset(0, -56)); // 2024 -> 2025
       await tester.pumpAndSettle();
       expect(value, '2025-02-28');
-      expect(find.text('28 / 02 / 2025'), findsOneWidget);
+      expect(wheelsShow(tester), '28 / 02 / 2025');
       expect(RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value), isTrue);
     });
 
@@ -159,7 +159,7 @@ void main() {
         builder: (context, setState) => DateField(label: 'X', value: '2030-05-05', minDate: DateTime(1990), maxDate: DateTime(2026, 11, 26), onChanged: (_) {}),
       )));
       await tester.pumpAndSettle();
-      expect(find.text('26 / 11 / 2026'), findsOneWidget);
+      expect(wheelsShow(tester), '26 / 11 / 2026');
     });
 
     testWidgets('return date is pushed forward when the departure moves past it', (tester) async {

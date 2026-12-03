@@ -111,10 +111,10 @@ class SettingsScreen extends ConsumerWidget {
             onPressed: () => _clear(context,
                 title: 'Clear all local data?',
                 message:
-                    'Removes your profile, residency date, trips, checklist progress and notes from this device, and takes you back to setup. It cannot be undone.',
+                    'Removes your profile, residency date, trips, checklist progress and notes from this device, and takes you back to the start. It cannot be undone.',
                 confirmLabel: 'Clear all', action: () {
               ref.read(profileProvider.notifier).resetAll();
-              context.go('/onboarding');
+              context.go('/welcome');
             }, done: 'All local data cleared.'),
           ),
         ]),
@@ -161,7 +161,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: AppText.body),
+        Flexible(child: Text(label, style: AppText.body)),
         const SizedBox(width: 12),
         Flexible(
             child: Text(value,

@@ -9,6 +9,7 @@ import 'package:citizenshipnz/features/newsletter/widgets/newsletter_form.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'welcome_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Today extends TodayNotifier {
@@ -38,6 +39,7 @@ Future<({ProviderContainer c, List<Map<String, String>> sent})> toNewsletterStep
   await t.pump(const Duration(milliseconds: 1500));
   await t.pumpAndSettle(const Duration(milliseconds: 100));
 
+  await passWelcome(t);
   await t.tap(find.text('Get started'));
   await t.pumpAndSettle();
   await t.scrollUntilVisible(find.byKey(const ValueKey('wheel-day')), 80, scrollable: find.byType(Scrollable).first);

@@ -6,7 +6,7 @@ import '../../app/theme/app_typography.dart';
 import '../../features/calculator/services/dates.dart';
 import 'wheel_date_picker.dart';
 
-/// A labelled, always-visible date selector (see [WheelDateSelector]). Nothing has to be tapped to open it: the wheels
+/// A labelled (the name is shown inside the component), always-visible date selector (see [WheelDateSelector]). Nothing has to be tapped to open it: the wheels
 /// are on the page and the value updates as they roll. The wheels enforce month lengths, leap years and the
 /// [minDate]..[maxDate] range, so any value reported is a valid ISO calendar date; callers apply their own business
 /// rules (for example "not in the future") through those bounds and [error].
@@ -42,8 +42,6 @@ class DateField extends StatelessWidget {
     final min = minDate ?? DateTime(1990);
     final max = maxDate ?? DateTime.now().add(const Duration(days: 365 * 10));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Semantics(header: true, child: Text(label.toUpperCase(), style: AppText.label)),
-      const SizedBox(height: 10),
       AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(12),
@@ -53,6 +51,7 @@ class DateField extends StatelessWidget {
           border: Border.all(color: hasError ? AppColors.danger : AppColors.line, width: hasError ? 1.5 : 1),
         ),
         child: WheelDateSelector(
+          label: label,
           value: value.isNotEmpty && isValidIsoDate(value) ? isoToLocalDate(value) : null,
           initial: initialPickerDate ?? DateTime.now(),
           min: min,

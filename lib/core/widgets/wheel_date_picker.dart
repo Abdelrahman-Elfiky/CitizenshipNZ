@@ -26,9 +26,8 @@ class WheelDateSelector extends StatefulWidget {
     required this.max,
     required this.onChanged,
     this.compact = false,
-    this.showReadout = true,
-    this.onPreview,
     this.unsetLabel = 'Roll the wheels to choose a date',
+    this.label,
   });
 
   final DateTime? value;
@@ -38,12 +37,10 @@ class WheelDateSelector extends StatefulWidget {
   final ValueChanged<DateTime> onChanged;
   final bool compact;
 
-  /// Show the built-in date readout above the wheels (hosts with their own large preview turn it off).
-  final bool showReadout;
-
-  /// Reports the date the wheels currently rest on, whether or not the user has chosen yet.
-  final ValueChanged<DateTime>? onPreview;
   final String unsetLabel;
+
+  /// The field's name (for example "Left NZ"), shown inside the wheel box below the wheels.
+  final String? label;
 
   @override
   State<WheelDateSelector> createState() => _WheelDateSelectorState();
@@ -77,7 +74,6 @@ class _WheelDateSelectorState extends State<WheelDateSelector> {
     _dayC = FixedExtentScrollController(initialItem: _d - 1);
     _monthC = FixedExtentScrollController(initialItem: _m - 1);
     _yearC = FixedExtentScrollController(initialItem: _y - _minYear);
-    if (widget.onPreview != null) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.onPreview!(_current.toDateTime()) : null);
   }
 
   @override
@@ -141,7 +137,6 @@ class _WheelDateSelectorState extends State<WheelDateSelector> {
     // While a wheel is rolling only the live preview updates; the parent hears about the date once the wheels settle,
     // so listeners (validation, the trip-impact preview) run once per gesture instead of once per tick.
     if (_chosen && _active == 0) _emit(_current);
-    widget.onPreview?.call(_current.toDateTime());
     setState(() {});
   }
 
@@ -172,21 +167,18 @@ class _WheelDateSelectorState extends State<WheelDateSelector> {
     final dt = cur.toDateTime();
     final years = _max.year - _minYear + 1;
     final h = _extent * (widget.compact ? 3 : 5);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (widget.showReadout) ...[
-        _Readout(date: dt, chosen: _chosen, unsetLabel: widget.unsetLabel),
-        const SizedBox(height: 12),
-      ],
-      const _FormatHeader(),
-      const SizedBox(height: 6),
-      Container(
+    // The wheels are the whole control: no title, readout or column headings above them. What each column is, and the
+    // field's name where there is one, sit inside the same box underneath.
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(color: AppColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
         height: h,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadii.lg),
-          border: Border.all(color: AppColors.line),
-        ),
-        clipBehavior: Clip.antiAlias,
         child: NotificationListener<ScrollStartNotification>(
           onNotification: (n) {
             _active++;
@@ -274,51 +266,42 @@ class _WheelDateSelectorState extends State<WheelDateSelector> {
           ]),
         ),
       ),
-    ]);
+      _Caption(date: dt, chosen: _chosen, unsetLabel: widget.unsetLabel, label: widget.label),
+      ]),
+    );
   }
 }
 
-/// Large readout of the selected date, above the wheels.
-class _Readout extends StatelessWidget {
-  const _Readout({required this.date, required this.chosen, required this.unsetLabel});
+/// Under the wheels, inside their box: which column is which, then the field's name and, until the person has
+/// rolled a wheel, a prompt. Screen readers hear the full chosen date from here.
+class _Caption extends StatelessWidget {
+  const _Caption({required this.date, required this.chosen, required this.unsetLabel, this.label});
+  final String? label;
   final DateTime date;
   final bool chosen;
   final String unsetLabel;
 
   @override
   Widget build(BuildContext context) {
-    final long = formatLong(dateToIso(date));
-    final dd = '${date.day}'.padLeft(2, '0'), mm = '${date.month}'.padLeft(2, '0');
-    final text = chosen ? '$dd / $mm / ${date.year}' : unsetLabel;
+    final spoken = chosen ? 'Selected date ${_weekdays[date.weekday - 1]}, ${formatLong(dateToIso(date))}' : unsetLabel;
+    final lines = [if (label != null) label!.toUpperCase(), if (!chosen) unsetLabel];
     return Semantics(
       liveRegion: true,
       container: true,
-      label: chosen ? 'Selected date ${_weekdays[date.weekday - 1]}, $long' : unsetLabel,
+      label: label == null ? spoken : '$label. $spoken',
       child: ExcludeSemantics(
-        child: Row(children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(color: chosen ? AppColors.brand : AppColors.brandSoft, borderRadius: BorderRadius.circular(AppRadii.md)),
-            child: Icon(chosen ? Icons.event_available_rounded : Icons.event_rounded, size: 22, color: chosen ? Colors.white : AppColors.brand),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(chosen ? '${_weekdays[date.weekday - 1]}, $long'.toUpperCase() : 'NO DATE YET', style: AppText.label.copyWith(color: chosen ? AppColors.brand : AppColors.faint)),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 160),
-                child: FittedBox(
-                  key: ValueKey(text),
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(text, style: AppText.h3.copyWith(fontSize: chosen ? 20 : 15, color: chosen ? AppColors.text : AppColors.body)),
-                ),
+        child: Container(
+          decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.line))),
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const _FormatRow(),
+            for (final line in lines)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                child: Text(line, textAlign: TextAlign.center, style: AppText.label.copyWith(color: AppColors.muted)),
               ),
-            ]),
-          ),
-        ]),
+          ]),
+        ),
       ),
     );
   }
@@ -336,24 +319,18 @@ class _Divider extends StatelessWidget {
 
 const _slashWidth = 14.0;
 
-/// "DD / MM / YYYY" above the wheels, aligned with their columns, so it is always clear which wheel is the day, the
-/// month and the year (the website's date fields use the same order).
-class _FormatHeader extends StatelessWidget {
-  const _FormatHeader();
+/// "DD / MM / YYYY", aligned with the wheel columns (the website's date fields use the same order).
+class _FormatRow extends StatelessWidget {
+  const _FormatRow();
 
   @override
   Widget build(BuildContext context) {
-    Widget cell(String code, String word, int flex) => Expanded(
+    Widget cell(String code, int flex) => Expanded(
           flex: flex,
-          child: ExcludeSemantics(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(code, style: AppText.label.copyWith(color: AppColors.nav, fontSize: 12, fontWeight: FontWeight.w800)),
-              Text(word, style: AppText.small.copyWith(fontSize: 11, height: 1.2)),
-            ]),
-          ),
+          child: Text(code, textAlign: TextAlign.center, style: AppText.label.copyWith(color: AppColors.nav, fontSize: 11)),
         );
     const gap = SizedBox(width: _slashWidth);
-    return Row(children: [cell('DD', 'Day', 10), gap, cell('MM', 'Month', 10), gap, cell('YYYY', 'Year', 14)]);
+    return Row(children: [cell('DD', 10), gap, cell('MM', 10), gap, cell('YYYY', 14)]);
   }
 }
 

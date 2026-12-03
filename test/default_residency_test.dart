@@ -5,8 +5,10 @@ import 'package:citizenshipnz/core/providers.dart';
 import 'package:citizenshipnz/features/calculator/services/calculator_state.dart';
 import 'package:citizenshipnz/features/dashboard/services/eligibility.dart';
 import 'package:flutter/material.dart';
+import 'wheel_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'welcome_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Today extends TodayNotifier {
@@ -33,10 +35,12 @@ void main() {
   testWidgets('the first setup page opens on 01 / 01 / 2022 as a real saved value, with no empty-date error', (t) async {
     SharedPreferences.setMockInitialValues({});
     final c = await boot(t, await SharedPreferences.getInstance());
+    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
-    expect(find.text('01 / 01 / 2022'), findsOneWidget);
-    expect(find.text('DD / MM / YYYY'), findsWidgets);
+    expect(wheelsShow(t), '01 / 01 / 2022');
+    expect(find.text('DD'), findsOneWidget);
+    expect(find.text('YYYY'), findsOneWidget);
     expect(c.read(calculatorProvider).visaIso, '2022-01-01', reason: 'initialised in state, not just shown');
     expect(find.text('Enter the date your resident visa was granted.'), findsNothing);
     expect(c.read(eligibilityProvider)!.visaIso, '2022-01-01', reason: 'the eligibility calculator receives it');
@@ -47,6 +51,7 @@ void main() {
   testWidgets('pressing Continue without touching the date saves 01/01/2022 and moves on', (t) async {
     SharedPreferences.setMockInitialValues({});
     final c = await boot(t, await SharedPreferences.getInstance());
+    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
     await t.tap(find.text('Continue'));
@@ -59,19 +64,21 @@ void main() {
   testWidgets('selecting another date replaces the default', (t) async {
     SharedPreferences.setMockInitialValues({});
     final c = await boot(t, await SharedPreferences.getInstance());
+    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
     await t.drag(find.byKey(const ValueKey('wheel-month')), const Offset(0, -56));
     await t.pumpAndSettle();
-    expect(find.text('01 / 02 / 2022'), findsOneWidget);
+    expect(wheelsShow(t), '01 / 02 / 2022');
     expect(c.read(calculatorProvider).visaIso, '2022-02-01');
-    expect(find.text('01 / 01 / 2022'), findsNothing);
+    expect(wheelsShow(t), isNot('01 / 01 / 2022'));
   });
 
   testWidgets('the saved date survives a restart (a new session reading the same storage)', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final c = await boot(t, prefs);
+    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
     await t.tap(find.text('Continue'));
@@ -89,9 +96,10 @@ void main() {
       'cnz.calculator.v1': '{"visaIso":"2021-06-15","trips":[]}',
     });
     final c = await boot(t, await SharedPreferences.getInstance());
+    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
-    expect(find.text('15 / 06 / 2021'), findsOneWidget);
+    expect(wheelsShow(t), '15 / 06 / 2021');
     expect(c.read(calculatorProvider).visaIso, '2021-06-15');
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();

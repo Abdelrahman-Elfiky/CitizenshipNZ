@@ -12,9 +12,12 @@ import 'cards.dart';
 
 /// Inline rich text with tappable links (in-app routes navigate, others open the browser).
 class RichSegs extends ConsumerStatefulWidget {
-  const RichSegs(this.segs, {super.key, this.style});
+  const RichSegs(this.segs, {super.key, this.style, this.visibleChars});
   final List<Seg> segs;
   final TextStyle? style;
+
+  /// Only this many characters are painted (the rest are transparent but still take their space). Null shows all.
+  final int? visibleChars;
 
   @override
   ConsumerState<RichSegs> createState() => _RichSegsState();
@@ -48,11 +51,22 @@ class _RichSegsState extends ConsumerState<RichSegs> {
     _disposeRecognizers();
     final content = ref.read(contentProvider).valueOrNull;
     final base = widget.style ?? AppText.body;
-    return Text.rich(
-      TextSpan(style: base, children: [
-        for (final s in widget.segs)
-          TextSpan(
-            text: s.text,
+    var left = widget.visibleChars;
+    const hidden = TextStyle(color: Colors.transparent, decorationColor: Colors.transparent);
+    List<InlineSpan>? split(String text) {
+      final n = left;
+      if (n == null) return null;
+      final cut = n.clamp(0, text.length);
+      left = n - cut;
+      if (cut == text.length) return null;
+      return [TextSpan(text: text.substring(0, cut)), TextSpan(text: text.substring(cut), style: hidden)];
+    }
+
+    InlineSpan span(Seg s) {
+      final parts = split(s.text);
+      return TextSpan(
+            text: parts == null ? s.text : null,
+            children: parts,
             style: s.href != null
                 ? const TextStyle(
                     color: AppColors.brand,
@@ -62,12 +76,13 @@ class _RichSegsState extends ConsumerState<RichSegs> {
                     ? const TextStyle(
                         fontWeight: FontWeight.w700, color: AppColors.text)
                     : null),
-            recognizer: s.href != null && content != null
+            recognizer: parts == null && s.href != null && content != null
                 ? _recognizerFor(s.href!, content)
                 : null,
-          ),
-      ]),
-    );
+          );
+    }
+
+    return Text.rich(TextSpan(style: base, children: [for (final s in widget.segs) span(s)]));
   }
 }
 

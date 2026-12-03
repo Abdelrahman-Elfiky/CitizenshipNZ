@@ -29,9 +29,9 @@ class _ResidencyScreenState extends ConsumerState<ResidencyScreen> {
     final err = (_submitted || _visa.isNotEmpty) ? validateVisaDate(_visa) : null;
     final now = DateTime.now();
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: AppColors.nav,
+        backgroundColor: AppColors.pageBg,
         body: SafeArea(
           bottom: false,
           child: ImmersiveDateStage(
@@ -42,7 +42,7 @@ class _ResidencyScreenState extends ConsumerState<ResidencyScreen> {
                 child: IconButton(
                   tooltip: 'Back',
                   padding: EdgeInsets.zero,
-                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                  icon: const Icon(Icons.arrow_back_rounded, color: AppColors.nav),
                   onPressed: () => context.pop(),
                 ),
               ),

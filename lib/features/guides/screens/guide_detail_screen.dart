@@ -13,6 +13,8 @@ import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/pages.dart';
 import '../../calculator/services/dates.dart';
 import '../widgets/guide_card.dart';
+import '../widgets/guide_intro.dart';
+import '../../../core/models/content.dart';
 
 /// The single reusable guide template: every article is structured data rendered by [BlocksView].
 class GuideDetailScreen extends ConsumerWidget {
@@ -42,6 +44,8 @@ class GuideDetailScreen extends ConsumerWidget {
     final related = [...same, ...others].take(3).toList();
     final sources = externalLinks(guide.blocks).take(8).toList();
 
+    final opening = guide.blocks.isNotEmpty && guide.blocks.first.type == BlockType.p ? guide.blocks.first : null;
+
     return StackPage(
       title: cat?.title ?? 'Guide',
       gap: 20,
@@ -61,15 +65,14 @@ class GuideDetailScreen extends ConsumerWidget {
                 ]),
               ]),
           const SizedBox(height: 12),
-          Semantics(
-              header: true, child: Text(guide.heading, style: AppText.h1)),
+          GuideIntro(key: ValueKey(guide.slug), id: guide.slug, heading: guide.heading, opening: opening),
           if (guide.reviewed != null)
             Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text('Last reviewed ${formatLong(guide.reviewed!)}',
                     style: AppText.small)),
         ]),
-        BlocksView(guide.blocks),
+        BlocksView(opening == null ? guide.blocks : guide.blocks.sublist(1)),
         if (sources.isNotEmpty)
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SectionHeader('Official and external links'),

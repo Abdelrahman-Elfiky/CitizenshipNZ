@@ -225,7 +225,15 @@ class AppTextField extends StatelessWidget {
     this.action,
     this.onChanged,
     this.autocorrect = true,
+    this.obscure = false,
+    this.suffix,
+    this.password = false,
   });
+  /// Keeps keyboard suggestions off even while the characters are revealed.
+  final bool password;
+  final Widget? suffix;
+  /// A password field: characters hidden, no suggestions.
+  final bool obscure;
   final bool autocorrect;
   final TextEditingController controller;
   final String hint;
@@ -247,12 +255,14 @@ class AppTextField extends StatelessWidget {
         keyboardType: keyboard,
         textCapitalization: capitalization,
         textInputAction: action,
-        autocorrect: autocorrect,
-        enableSuggestions: true,
+        autocorrect: autocorrect && !obscure,
+        obscureText: obscure,
+        enableSuggestions: !obscure && !password,
         onChanged: onChanged,
         style: AppText.body.copyWith(color: AppColors.text, fontSize: 16),
         decoration: InputDecoration(
           hintText: hint,
+          suffixIcon: suffix,
           hintStyle:
               AppText.body.copyWith(color: AppColors.faint, fontSize: 16),
           filled: true,

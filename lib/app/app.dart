@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/providers.dart';
+import '../features/account/services/entry_choice.dart';
 import '../features/dashboard/services/eligibility.dart';
 import '../features/profile/services/profile_state.dart';
 import '../features/widget/widget_sync.dart';
@@ -20,13 +22,18 @@ class _CitizenshipAppState extends ConsumerState<CitizenshipApp> {
   final _routerRefresh = ValueNotifier<int>(0);
   late final _router = buildRouter(
       isOnboarded: () => ref.read(profileProvider).onboarded,
-      refresh: _routerRefresh);
+      refresh: _routerRefresh,
+      needsWelcome: () => needsAccountWelcome(ref.read(sharedPrefsProvider)));
   late final AppLifecycleListener _lifecycle;
   late final WidgetBridge _bridge = ref.read(widgetBridgeProvider);
 
   @override
   void initState() {
     super.initState();
+    // Someone who used the app before the welcome screen existed is recorded as a guest, so that resetting the
+    // profile later does not present it to them as a first launch.
+    final prefs = ref.read(sharedPrefsProvider);
+    if (prefs.getString(entryChoiceStoreKey) == null && !needsAccountWelcome(prefs)) saveEntryChoice(prefs, 'guest');
     // When the app returns to the foreground the date may have changed: recalculate every countdown.
     _lifecycle = AppLifecycleListener(onResume: () {
       ref.read(todayProvider.notifier).refresh();
