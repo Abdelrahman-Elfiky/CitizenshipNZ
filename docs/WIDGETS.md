@@ -115,3 +115,12 @@ On the Mac:
 4. Widget: it updates after changing the residency date.
 5. Widget taps, for both dashboard and residency: app killed (cold start), app in background, app in foreground. Each must open the right screen, with no error page.
 6. iOS 27 simulator: the app launches without the UIScene crash.
+
+## iOS widget design and installing it into the Mac's target (not yet compiled or tested)
+
+* `ios/CitizenshipWidget/CitizenshipWidget.swift` follows the Android widget: small = Android compact layout, medium = Android detailed layout; same colours, wording, states and tap destinations. Lock-screen rectangle kept. No large size.
+* Differences iOS imposes: the system sets the corner radius and widget sizes; iOS uses its own font.
+* `ios/CitizenshipWidget/CitizenshipWidgetBundle.swift` is the only `@main` and registers only `CitizenshipWidget`. Xcode's sample `CitizenshipWidgetControl.swift` (and any sample intent or live activity file) may stay in the target; it is no longer registered.
+* Data is unchanged: App Group `group.nz.citizenship.citizenshipnz`, key `cnz.widget.snapshot`, kind `CitizenshipCountdown`, `citizenshipnz://dashboard|residency`.
+* On the Mac, from the project folder: `git fetch origin`, then `git show origin/main:tools/ios/install_widget.sh | bash`. It copies the three items into the folder Xcode created, after backing it up; it does not edit the project file. Then clean, build, install, remove the old widget and add it again.
+* Before a later `git pull` on the Mac, check `git status`: if the Xcode folder is `ios/CitizenshipWidget`, git may refuse to overwrite the untracked or modified widget files. Back them up first; do not reset the project.

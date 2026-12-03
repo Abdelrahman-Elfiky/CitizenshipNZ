@@ -4,6 +4,9 @@ import WidgetKit
 // Home screen countdown widget. The Flutter app is the single source of truth for eligibility: it pushes a JSON
 // snapshot into the shared App Group. This file only renders it and keeps "days left" current with calendar maths
 // (it contains no eligibility rules).
+//
+// The design follows the Android widget (widget_small.xml, widget_large.xml, WidgetRenderer.kt), which is the
+// reference. The entry point is CitizenshipWidgetBundle.swift.
 
 private let appGroup = "group.nz.citizenship.citizenshipnz"
 private let snapshotKey = "cnz.widget.snapshot"
@@ -13,6 +16,15 @@ private let periwinkle = Color(red: 0x8F / 255, green: 0xA2 / 255, blue: 0xFF / 
 private let sky = Color(red: 0x7D / 255, green: 0xD3 / 255, blue: 0xFC / 255)
 private let mint = Color(red: 0x4A / 255, green: 0xDE / 255, blue: 0x80 / 255)
 private let gold = Color(red: 0xFB / 255, green: 0xBF / 255, blue: 0x24 / 255)
+/// Android's secondary text colour, #B8FFFFFF.
+private let muted = Color.white.opacity(0xB8 / 255.0)
+
+/// Snapshot dates are Gregorian whatever calendar the phone is set to (Android uses GregorianCalendar too).
+private var gregorian: Calendar {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = .current
+    return c
+}
 
 enum CountdownKind { case pending, eligible, none, missing }
 
@@ -31,17 +43,17 @@ private func isoDate(_ s: String?) -> Date? {
     let p = s.split(separator: "-").compactMap { Int($0) }
     guard p.count == 3 else { return nil }
     var c = DateComponents(); c.year = p[0]; c.month = p[1]; c.day = p[2]
-    return Calendar.current.date(from: c) // local calendar day, so time zones and leap years behave
+    return gregorian.date(from: c) // local calendar day, so time zones and leap years behave
 }
 
 private func label(_ d: Date) -> String {
-    let f = DateFormatter(); f.dateFormat = "d MMMM yyyy"; f.locale = Locale(identifier: "en_NZ")
+    let f = DateFormatter(); f.calendar = gregorian; f.dateFormat = "d MMMM yyyy"; f.locale = Locale(identifier: "en_NZ")
     return f.string(from: d)
 }
 
 /// Pure: what to show on [day]. Only "has the engine's earliest date arrived" and the elapsed fraction live here.
 func makeEntry(json: [String: Any]?, on day: Date) -> CountdownEntry {
-    let cal = Calendar.current
+    let cal = gregorian
     let today = cal.startOfDay(for: day)
     guard let j = json, let status = j["status"] as? String else {
         return CountdownEntry(date: today, kind: .missing, days: 0, dateLabel: nil, progress: 0)
@@ -84,14 +96,16 @@ struct CountdownProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (CountdownEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : makeEntry(json: readSnapshot(), on: Date()))
+        // Real data whenever the app has saved some; the sample is only for the gallery before that.
+        let json = readSnapshot()
+        completion(json == nil && context.isPreview ? placeholder(in: context) : makeEntry(json: json, on: Date()))
     }
 
     /// One entry per calendar day for the next 14 days, so the number ticks over at midnight without waking the app;
     /// then WidgetKit asks again. The app also calls reloadAllTimelines whenever it pushes new data.
     func getTimeline(in context: Context, completion: @escaping (Timeline<CountdownEntry>) -> Void) {
         let json = readSnapshot()
-        let cal = Calendar.current
+        let cal = gregorian
         let start = cal.startOfDay(for: Date())
         var entries: [CountdownEntry] = []
         for offset in 0..<14 {
@@ -141,71 +155,145 @@ struct Ring: View {
     }
 }
 
+/// The black kiwi on a white rounded tile (widget_logo_bg.xml: 7dp corners).
 struct LogoTile: View {
     var size: CGFloat
+    var inset: CGFloat
     var body: some View {
         Image("kiwi")
             .resizable().scaledToFit()
-            .padding(size * 0.14)
+            .padding(inset)
             .frame(width: size, height: size)
             .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.25))
+            .clipShape(RoundedRectangle(cornerRadius: 7))
             .accessibilityLabel("CitizenshipNZ")
     }
 }
 
+/// Android's compact layout: number, unit and date on the left, logo on the right, centred vertically.
 struct SmallView: View {
     let e: CountdownEntry
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack { Spacer(); LogoTile(size: 24) }
-            Spacer(minLength: 0)
-            switch e.kind {
-            case .pending:
-                Text("\(e.days)").font(.system(size: 40, weight: .heavy, design: .rounded)).foregroundColor(.white).minimumScaleFactor(0.6).lineLimit(1)
-                Text(e.days == 1 ? "DAY LEFT" : "DAYS LEFT").font(.system(size: 11, weight: .bold)).tracking(0.8).foregroundColor(accent(e))
-                if let d = e.dateLabel { Text(d).font(.system(size: 11)).foregroundColor(.white.opacity(0.7)).lineLimit(1) }
-            case .eligible:
-                Text("You're eligible!").font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundColor(.white).minimumScaleFactor(0.7)
-                Text("OPEN THE APP").font(.system(size: 11, weight: .bold)).tracking(0.8).foregroundColor(mint)
-            case .none:
-                Text("No date yet").font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundColor(.white)
-                Text("REVIEW TRIPS").font(.system(size: 11, weight: .bold)).tracking(0.8).foregroundColor(gold)
-            case .missing:
-                Text("Finish setup").font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundColor(.white)
-                Text("TAP TO BEGIN").font(.system(size: 11, weight: .bold)).tracking(0.8).foregroundColor(periwinkle)
-            }
+
+    private var number: String {
+        switch e.kind {
+        case .pending: return "\(e.days)"
+        case .eligible: return "You're eligible!"
+        case .none: return "No date yet"
+        case .missing: return "Finish setup"
         }
+    }
+
+    private var unit: String {
+        switch e.kind {
+        case .pending: return e.days == 1 ? "DAY LEFT" : "DAYS LEFT"
+        case .eligible: return "ELIGIBLE"
+        case .none: return "REVIEW TRIPS"
+        case .missing: return "CITIZENSHIPNZ"
+        }
+    }
+
+    private var sub: String {
+        switch e.kind {
+        case .pending: return e.dateLabel ?? ""
+        case .eligible, .none: return "Open the app"
+        case .missing: return "Tap to begin"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(number)
+                    .font(.system(size: e.kind == .pending ? 30 : 18, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(e.kind == .pending ? 1 : 2)
+                    .minimumScaleFactor(0.6)
+                Text(unit)
+                    .font(.system(size: 11, weight: .bold)).tracking(0.9)
+                    .foregroundColor(accent(e))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(sub)
+                    .font(.system(size: 11))
+                    .foregroundColor(muted)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            LogoTile(size: 28, inset: 4)
+        }
+        .frame(maxHeight: .infinity)
     }
 }
 
+/// Android's detailed layout: 96pt progress ring, then heading and logo, state label, expected date and message.
 struct MediumView: View {
     let e: CountdownEntry
+
+    private var number: String {
+        switch e.kind {
+        case .pending: return "\(e.days)"
+        case .eligible: return "\u{2713}"
+        case .none: return "?"
+        case .missing: return "\u{2026}"
+        }
+    }
+
+    private var unit: String {
+        switch e.kind {
+        case .pending: return e.days == 1 ? "DAY LEFT" : "DAYS LEFT"
+        case .eligible: return "ELIGIBLE"
+        case .none: return "NO DATE"
+        case .missing: return "SET UP"
+        }
+    }
+
+    private var title: String {
+        switch e.kind {
+        case .pending: return "Remaining until eligibility"
+        case .eligible: return "You're eligible!"
+        case .none: return "No date found yet"
+        case .missing: return "Finish your setup"
+        }
+    }
+
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                Ring(progress: e.progress, color: accent(e))
+                // The ring is inset by half its width so it stays inside the 96pt box, as Android's bitmap does.
+                Ring(progress: e.progress, color: accent(e)).padding(4)
                 VStack(spacing: 0) {
-                    Text(e.kind == .pending ? "\(e.days)" : (e.kind == .eligible ? "\u{2713}" : (e.kind == .none ? "?" : "\u{2026}")))
-                        .font(.system(size: 30, weight: .heavy, design: .rounded)).foregroundColor(.white).minimumScaleFactor(0.6).lineLimit(1)
-                    Text(e.kind == .pending ? (e.days == 1 ? "DAY LEFT" : "DAYS LEFT") : (e.kind == .eligible ? "ELIGIBLE" : (e.kind == .none ? "NO DATE" : "SET UP")))
-                        .font(.system(size: 8, weight: .bold)).tracking(0.6).foregroundColor(accent(e))
+                    Text(number)
+                        .font(.system(size: 34, weight: .bold)).foregroundColor(.white)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    Text(unit)
+                        .font(.system(size: 9, weight: .bold)).tracking(0.7).foregroundColor(accent(e))
+                        .lineLimit(1)
                 }
+                .padding(.horizontal, 12)
             }
             .frame(width: 96, height: 96)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text("YOUR CITIZENSHIP JOURNEY").font(.system(size: 10, weight: .bold)).tracking(0.8).foregroundColor(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.7)
-                    Spacer(minLength: 4)
-                    LogoTile(size: 22)
+            .accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 4) {
+                    Text("YOUR CITIZENSHIP JOURNEY")
+                        .font(.system(size: 10, weight: .bold)).tracking(0.8).foregroundColor(muted)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    LogoTile(size: 22, inset: 3)
                 }
-                Text(e.kind == .pending ? "Remaining until eligibility" : (e.kind == .eligible ? "You're eligible!" : (e.kind == .none ? "No date found yet" : "Finish your setup")))
-                    .font(.system(size: 14, weight: .bold)).foregroundColor(.white).lineLimit(2)
+                Text(title)
+                    .font(.system(size: 14, weight: .bold)).foregroundColor(.white)
+                    .lineLimit(2).padding(.top, 2)
                 if e.kind == .pending, let d = e.dateLabel {
-                    Text("EXPECTED DATE").font(.system(size: 9, weight: .bold)).tracking(0.8).foregroundColor(.white.opacity(0.7)).padding(.top, 2)
-                    Text(d).font(.system(size: 16, weight: .bold)).foregroundColor(.white).lineLimit(1)
+                    Text("EXPECTED DATE")
+                        .font(.system(size: 9, weight: .bold)).tracking(0.7).foregroundColor(muted)
+                        .padding(.top, 6)
+                    Text(d)
+                        .font(.system(size: 16, weight: .bold)).foregroundColor(.white)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
-                Text(message(e)).font(.system(size: 11)).foregroundColor(.white.opacity(0.7)).lineLimit(2)
+                Text(message(e))
+                    .font(.system(size: 11)).foregroundColor(muted)
+                    .lineLimit(2).padding(.top, 6)
             }
         }
     }
@@ -246,7 +334,7 @@ struct CountdownWidgetView: View {
             if #available(iOSApplicationExtension 16.0, *), family == .accessoryRectangular {
                 LockRectangularView(e: e)
             } else {
-                SmallView(e: e).padding(14)
+                SmallView(e: e).padding(12)
             }
         }
     }
@@ -263,9 +351,19 @@ extension View {
     }
 }
 
-// MARK: - Widget
+extension WidgetConfiguration {
+    /// iOS 17 adds its own margins; the layouts already use Android's padding.
+    func contentMarginsDisabledIfAvailable() -> some WidgetConfiguration {
+        if #available(iOSApplicationExtension 17.0, *) {
+            return self.contentMarginsDisabled()
+        } else {
+            return self
+        }
+    }
+}
 
-@main
+// MARK: - Widget (registered by CitizenshipWidgetBundle)
+
 struct CitizenshipWidget: Widget {
     let kind = "CitizenshipCountdown"
 
@@ -276,6 +374,7 @@ struct CitizenshipWidget: Widget {
         .configurationDisplayName("Citizenship countdown")
         .description("Days left until your citizenship eligibility date.")
         .supportedFamilies(supportedFamilies)
+        .contentMarginsDisabledIfAvailable()
     }
 
     private var supportedFamilies: [WidgetFamily] {
