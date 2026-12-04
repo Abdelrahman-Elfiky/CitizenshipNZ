@@ -67,7 +67,7 @@ class SettingsScreen extends ConsumerWidget {
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SectionHeader('Your data on this device',
               subtitle:
-                  'Nothing is sent to a server. Data stays on this device only.'),
+                  'Saved on this device. It is sent to citizenshipnz.com only if you ask for email reminders.'),
           const SizedBox(height: 12),
           AppCard(
             child: Column(children: [

@@ -538,7 +538,7 @@ class _ProfileStep extends StatelessWidget {
               child: const Text('Make it yours', style: AppText.h1)),
           const SizedBox(height: 8),
           const Text(
-              'Both fields are optional. There is no account to create, and nothing leaves your device.',
+              'Both fields are optional. There is no account to create, and they are saved on this device.',
               style: AppText.body),
           const SizedBox(height: AppSpace.xl),
           AppCard(
@@ -582,7 +582,9 @@ class _NewsletterStep extends ConsumerStatefulWidget {
 
 class _NewsletterStepState extends ConsumerState<_NewsletterStep> {
   late final NewsletterFormController _c = NewsletterFormController(
-      prefillEmail: ref.read(profileProvider).email, placement: placementOnboarding, transport: ref.read(leadTransportProvider));
+      prefillEmail: ref.read(profileProvider).email, placement: placementOnboarding,
+      reminder: ReminderDetails.from(ref.read(eligibilityProvider), ref.read(calculatorProvider).trips),
+      transport: ref.read(leadTransportProvider));
 
   @override
   void dispose() {
@@ -614,7 +616,7 @@ class _NewsletterStepState extends ConsumerState<_NewsletterStep> {
                 const SizedBox(height: 14),
                 Semantics(liveRegion: true, header: true, child: const Text("You're in.", style: AppText.h1)),
                 const SizedBox(height: 8),
-                const Text('Check your inbox for a confirmation email. You can unsubscribe from any email.', style: AppText.body),
+                Text(successMessage(_c), style: AppText.body),
               ],
             );
           }
