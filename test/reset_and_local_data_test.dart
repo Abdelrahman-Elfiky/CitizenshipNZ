@@ -2,13 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:citizenshipnz/core/widgets/buttons.dart';
-import 'package:citizenshipnz/features/account/services/entry_choice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'account_welcome_test.dart' show boot, restart, tap;
+import 'app_helper.dart';
 
 /// Any attempt to open a network connection fails the test: guest mode must not need one.
 class _NoNetwork extends HttpOverrides {
@@ -46,10 +45,7 @@ void main() {
   }
 
   Future<void> expectEntryState(WidgetTester t, SharedPreferences prefs) async {
-    expect(find.text('Continue as Guest'), findsOneWidget);
-    expect(find.text('Sign In'), findsOneWidget);
-    expect(find.text('Create Account'), findsOneWidget);
-    expect(find.text('Know exactly when you can apply'), findsNothing, reason: 'not straight to setup');
+    expect(find.text('Know exactly when you can apply'), findsOneWidget, reason: 'back to setup');
     for (final key in _existing.keys.where((k) => k.startsWith('cnz.'))) {
       expect(prefs.containsKey(key), isFalse, reason: '$key must not survive a reset');
     }
@@ -59,7 +55,7 @@ void main() {
     expect(snapshots.last['visaIso'], isNull);
   }
 
-  testWidgets('Profile reset: cancelling changes nothing; confirming returns to Welcome, also after a restart', (t) async {
+  testWidgets('Profile reset: cancelling changes nothing; confirming returns to setup, also after a restart', (t) async {
     final sem = t.ensureSemantics();
     final prefs = await boot(t, _existing);
     await openProfile(t);
@@ -73,8 +69,6 @@ void main() {
     await t.tap(find.text('CANCEL'));
     await t.pumpAndSettle();
     expect(prefs.getString('cnz.calculator.v1'), contains('2022-01-01'));
-    expect(prefs.getString(entryChoiceStoreKey), 'guest');
-    expect(find.text('Continue as Guest'), findsNothing);
 
     await t.tap(reset);
     await t.pumpAndSettle();
@@ -83,13 +77,11 @@ void main() {
     await expectEntryState(t, prefs);
 
     await restart(t, prefs);
-    expect(find.text('Continue as Guest'), findsOneWidget);
-    await tap(t, 'Continue as Guest');
     expect(find.text('Know exactly when you can apply'), findsOneWidget);
     sem.dispose();
   });
 
-  testWidgets('Settings "Clear all local data" returns to Welcome too', (t) async {
+  testWidgets('Settings "Clear all local data" returns to setup too', (t) async {
     final sem = t.ensureSemantics();
     final prefs = await boot(t, _existing);
     await openProfile(t);
@@ -111,28 +103,27 @@ void main() {
     sem.dispose();
   });
 
-  testWidgets('create account validates, reveals passwords on request, reports unavailable and stores nothing', (t) async {
+  testWidgets('first launch opens setup directly, with no account prompt', (t) async {
     final prefs = await boot(t, {});
-    await tap(t, 'Create Account');
-    final fields = find.byType(TextField);
-    expect(fields, findsNWidgets(4));
-    await t.enterText(fields.at(1), 'a@b.co');
-    await t.enterText(fields.at(2), 'long enough');
-    await t.enterText(fields.at(3), 'different one');
-    await tap(t, 'Create account');
-    expect(find.text("The passwords don't match."), findsOneWidget);
-    expect(t.widget<TextField>(fields.at(2)).obscureText, isTrue);
-    await t.ensureVisible(find.byTooltip('Show password'));
-    await t.tap(find.byTooltip('Show password'));
-    await t.pumpAndSettle();
-    expect(t.widget<TextField>(fields.at(2)).obscureText, isFalse);
-    expect(t.widget<TextField>(fields.at(2)).enableSuggestions, isFalse);
-    expect(t.widget<TextField>(fields.at(3)).obscureText, isTrue);
-    await t.enterText(fields.at(3), 'long enough');
-    await tap(t, 'Create account');
-    expect(find.textContaining("Account services aren't available yet"), findsWidgets);
-    expect(find.textContaining("You're signed in"), findsNothing);
+    expect(find.text('Know exactly when you can apply'), findsOneWidget);
+    for (final label in ['Continue as Guest', 'Sign In', 'Create Account']) {
+      expect(find.text(label), findsNothing);
+    }
     expect(prefs.getKeys(), isEmpty);
+  });
+
+  testWidgets('data saved by a build with accounts is kept and opens on the dashboard', (t) async {
+    final sem = t.ensureSemantics();
+    final prefs = await boot(t, _existing);
+    for (final e in _existing.entries.where((e) => e.key != 'cnz.entries.v1' && e.key != 'cnz.calculator.v1')) {
+      expect(prefs.getString(e.key), e.value, reason: e.key);
+    }
+    expect(prefs.getString('cnz.calculator.v1'), contains('2022-01-01'));
+    expect(snapshots.last['visaIso'], '2022-01-01');
+    await openProfile(t);
+    expect(find.text('Sign In'), findsNothing);
+    expect(find.text('Create Account'), findsNothing);
+    sem.dispose();
   });
 
   testWidgets('guest mode never opens a network connection', (t) async {

@@ -114,7 +114,7 @@ class SettingsScreen extends ConsumerWidget {
                     'Removes your profile, residency date, trips, checklist progress and notes from this device, and takes you back to the start. It cannot be undone.',
                 confirmLabel: 'Clear all', action: () {
               ref.read(profileProvider.notifier).resetAll();
-              context.go('/welcome');
+              context.go('/onboarding');
             }, done: 'All local data cleared.'),
           ),
         ]),

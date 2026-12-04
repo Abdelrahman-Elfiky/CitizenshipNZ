@@ -7,8 +7,6 @@ import '../../calculator/services/calculator_state.dart';
 import '../../checklist/services/checklist_state.dart';
 import '../../practice_test/services/quiz_state.dart';
 import 'avatar_state.dart';
-import '../../account/services/entry_choice.dart';
-import '../../account/services/sync.dart';
 
 const _storeKey = 'cnz.profile.v1';
 
@@ -86,8 +84,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       _set(state.copyWith(firstName: firstName.trim(), email: email.trim()));
   void completeOnboarding() => _set(state.copyWith(onboarded: true));
 
-  /// Clears the profile, residency, trips, checklist and the entry-mode choice: the app is back at its first-launch
-  /// state, starting with the welcome screen.
+  /// Clears the profile, residency, trips and checklist: the app is back at its first-launch state.
   void resetAll() {
     ref.read(calculatorProvider.notifier).reset();
     ref.read(checklistProvider.notifier).clear();
@@ -96,8 +93,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
     // Stored records go first: the router re-checks them as soon as the profile state changes.
     final prefs = ref.read(sharedPrefsProvider);
     prefs.remove(_storeKey);
-    prefs.remove(entryChoiceStoreKey);
-    prefs.remove(syncStoreKey); // upload bookkeeping holds a copy of the data
+    // Records written by earlier builds that had accounts (the second held a copy of the data).
+    prefs.remove('cnz.account.entry.v1');
+    prefs.remove('cnz.sync.v1');
     state = const ProfileState();
   }
 }

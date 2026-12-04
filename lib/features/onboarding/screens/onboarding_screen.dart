@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import '../../../core/widgets/immersive_date_stage.dart';
 import '../../dashboard/widgets/eligibility_hero.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/pages.dart';
+import '../../../core/widgets/primary_cta.dart';
 import '../../calculator/models/presence.dart';
 import '../../calculator/services/calculator_state.dart';
 import '../../calculator/services/dates.dart';
@@ -22,6 +24,7 @@ import '../../dashboard/services/eligibility.dart';
 import '../../newsletter/services/newsletter_state.dart';
 import '../../newsletter/widgets/newsletter_form.dart';
 import '../../profile/services/profile_state.dart';
+import '../widgets/journey_panel.dart';
 
 const _stepCount = 6;
 
@@ -111,7 +114,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = _step == 0 || _step == 5;
+    // Android's date step continues its navy panel up behind the progress bar.
+    final dark = _step == 0 || _step == 5 || (_step == 1 && defaultTargetPlatform == TargetPlatform.android);
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -126,6 +130,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: Column(children: [
               _Header(
                   step: _step,
+                  progress: _step != 1 || defaultTargetPlatform != TargetPlatform.android,
                   dark: dark,
                   onBack: _step == 0 ? null : () => _go(_step - 1)),
               Expanded(
@@ -176,7 +181,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.step, required this.dark, required this.onBack});
+  const _Header({required this.step, required this.dark, required this.onBack, this.progress = true});
+  /// Off where the screen has its own picture of the journey (Android date step), so nothing reads as a step counter.
+  final bool progress;
   final int step;
   final bool dark;
   final VoidCallback? onBack;
@@ -197,7 +204,7 @@ class _Header extends StatelessWidget {
                   icon: Icon(Icons.arrow_back_rounded, color: fg),
                   onPressed: onBack),
         ),
-        Expanded(
+        if (progress) Expanded(
           child: Semantics(
             label: 'Step ${step + 1} of $_stepCount',
             child: ExcludeSemantics(
@@ -313,7 +320,7 @@ class _Welcome extends StatelessWidget {
       Container(
         color: AppColors.pageBg,
         padding: EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.sm, AppSpace.xl, AppSpace.lg + bottom),
-        child: AppButton(label: 'Get started', trailingIcon: Icons.arrow_forward_rounded, onPressed: onStart),
+        child: PrimaryCtaButton(label: 'Get started', onPressed: onStart),
       ),
     ]);
   }
@@ -362,8 +369,10 @@ class _Residency extends ConsumerWidget {
       error: err,
       hint: 'Have a Permanent Resident Visa? Use the earlier Resident Visa date.',
       onChanged: (v) => ref.read(calculatorProvider.notifier).setVisa(v),
+      framed: defaultTargetPlatform == TargetPlatform.android,
+      above: defaultTargetPlatform == TargetPlatform.android ? const JourneyPanel() : null,
       actions: [
-        AppButton(label: 'Continue', trailingIcon: Icons.arrow_forward_rounded, onPressed: onNext),
+        PrimaryCtaButton(label: 'Continue', onPressed: onNext),
       ],
     );
   }
@@ -386,10 +395,7 @@ class _Travel extends ConsumerWidget {
 
     return _StepFrame(
       actions: [
-        AppButton(
-            label: 'Continue',
-            trailingIcon: Icons.arrow_forward_rounded,
-            onPressed: onNext),
+        PrimaryCtaButton(label: 'Continue', onPressed: onNext),
         if (!hasTrips) ...[
           const SizedBox(height: 4),
           AppButton(
@@ -521,10 +527,7 @@ class _ProfileStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _StepFrame(
         actions: [
-          AppButton(
-              label: 'Continue',
-              trailingIcon: Icons.arrow_forward_rounded,
-              onPressed: onNext),
+          PrimaryCtaButton(label: 'Continue', onPressed: onNext),
           const SizedBox(height: 4),
           AppButton(
               label: 'Skip for now', kind: ButtonKind.ghost, onPressed: onSkip),
@@ -605,7 +608,7 @@ class _NewsletterStepState extends ConsumerState<_NewsletterStep> {
         builder: (context, _) {
           if (_c.done) {
             return _StepFrame(
-              actions: [AppButton(label: 'Continue', trailingIcon: Icons.arrow_forward_rounded, onPressed: widget.onDone)],
+              actions: [PrimaryCtaButton(label: 'Continue', onPressed: widget.onDone)],
               children: [
                 const IconBadge(Icons.mark_email_read_outlined, tone: Tone.success, size: 48),
                 const SizedBox(height: 14),
@@ -675,7 +678,7 @@ class _ResultsState extends ConsumerState<_Results> with SingleTickerProviderSta
       return Container(
         color: AppColors.pageBg,
         child: _StepFrame(
-          actions: [AppButton(label: 'Go to my dashboard', onPressed: widget.onFinish)],
+          actions: [PrimaryCtaButton(label: 'Go to my dashboard', iosIcon: null, onPressed: widget.onFinish)],
           children: const [
             EmptyState(icon: Icons.event_busy_rounded, title: 'We need your residency date', message: 'Go back one step and enter the date your resident visa was granted.'),
           ],
@@ -723,7 +726,7 @@ class _ResultsState extends ConsumerState<_Results> with SingleTickerProviderSta
                 style: AppText.small.copyWith(color: AppColors.amber, height: 1.5),
               ),
               const SizedBox(height: AppSpace.xl),
-              AppButton(label: 'Go to my dashboard', trailingIcon: Icons.arrow_forward_rounded, onPressed: widget.onFinish),
+              PrimaryCtaButton(label: 'Go to my dashboard', onPressed: widget.onFinish),
             ]),
           ),
         ),

@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'wheel_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'welcome_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Today extends TodayNotifier {
@@ -35,7 +34,6 @@ void main() {
   testWidgets('the first setup page opens on 01 / 01 / 2022 as a real saved value, with no empty-date error', (t) async {
     SharedPreferences.setMockInitialValues({});
     final c = await boot(t, await SharedPreferences.getInstance());
-    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
     expect(wheelsShow(t), '01 / 01 / 2022');
@@ -51,7 +49,6 @@ void main() {
   testWidgets('pressing Continue without touching the date saves 01/01/2022 and moves on', (t) async {
     SharedPreferences.setMockInitialValues({});
     final c = await boot(t, await SharedPreferences.getInstance());
-    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
     await t.tap(find.text('Continue'));
@@ -64,7 +61,6 @@ void main() {
   testWidgets('selecting another date replaces the default', (t) async {
     SharedPreferences.setMockInitialValues({});
     final c = await boot(t, await SharedPreferences.getInstance());
-    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
     await t.drag(find.byKey(const ValueKey('wheel-month')), const Offset(0, -56));
@@ -78,7 +74,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final c = await boot(t, prefs);
-    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
     await t.tap(find.text('Continue'));
@@ -96,7 +91,6 @@ void main() {
       'cnz.calculator.v1': '{"visaIso":"2021-06-15","trips":[]}',
     });
     final c = await boot(t, await SharedPreferences.getInstance());
-    await passWelcome(t);
     await t.tap(find.text('Get started'));
     await t.pumpAndSettle();
     expect(wheelsShow(t), '15 / 06 / 2021');

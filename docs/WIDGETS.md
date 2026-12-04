@@ -124,3 +124,15 @@ On the Mac:
 * Data is unchanged: App Group `group.nz.citizenship.citizenshipnz`, key `cnz.widget.snapshot`, kind `CitizenshipCountdown`, `citizenshipnz://dashboard|residency`.
 * On the Mac, from the project folder: `git fetch origin`, then `git show origin/main:tools/ios/install_widget.sh | bash`. It copies the three items into the folder Xcode created, after backing it up; it does not edit the project file. Then clean, build, install, remove the old widget and add it again.
 * Before a later `git pull` on the Mac, check `git status`: if the Xcode folder is `ios/CitizenshipWidget`, git may refuse to overwrite the untracked or modified widget files. Back them up first; do not reset the project.
+
+## iOS profile photo (not yet compiled or tested on a Mac)
+`AvatarPicker` in `ios/Runner/AppDelegate.swift` uses `PHPickerViewController` (iOS 14+) on channel
+`nz.citizenship/avatar` (`pick`, `prune`, `resolve`). No photo permission or Info.plist key is needed. On the Mac, build,
+then check: choose, cancel, swipe the picker away, replace, remove, restart, and install an update over the app.
+
+## iOS layouts (not yet compiled or tested on a Mac)
+The iOS widget no longer copies the Android layouts. Small: progress ring with days left, expected date under it.
+Medium: ring, status, eligibility date, share of time passed. Large (new family, `systemLarge`): status, large ring,
+share of time passed, resident-since and eligibility dates. The ring is time passed from residency start to the
+engine's earliest date. Snapshot format, App Group, kind, deep links and timeline are unchanged; Android is unchanged.
+On the Mac check small, medium, large and Lock Screen, in all four states, on a small and a large phone.

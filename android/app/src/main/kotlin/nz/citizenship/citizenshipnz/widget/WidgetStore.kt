@@ -9,7 +9,14 @@ import java.util.TimeZone
 enum class Kind { PENDING, ELIGIBLE, NONE, MISSING }
 
 /** What the widget draws. Built from the snapshot the Flutter app pushed; only date subtraction happens here. */
-data class WidgetModel(val kind: Kind, val days: Int, val dateLabel: String?, val progress: Float)
+data class WidgetModel(val kind: Kind, val days: Int, val dateLabel: String?, val progress: Float) {
+    /** Share of time passed, rounded down and never 100 while days remain. */
+    val percent: Int get() = when (kind) {
+        Kind.PENDING -> (progress * 100).toInt().coerceIn(0, 99)
+        Kind.ELIGIBLE -> 100
+        else -> 0
+    }
+}
 
 /**
  * Cached snapshot written by the Flutter app (the single source of truth for eligibility). The widget never runs the

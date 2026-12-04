@@ -28,7 +28,11 @@ class WheelDateSelector extends StatefulWidget {
     this.compact = false,
     this.unsetLabel = 'Roll the wheels to choose a date',
     this.label,
+    this.itemExtent = 44,
   });
+
+  /// Height of one wheel row (layout only).
+  final double itemExtent;
 
   final DateTime? value;
   final DateTime initial;
@@ -56,7 +60,7 @@ class _WheelDateSelectorState extends State<WheelDateSelector> {
   /// Number of wheel scrolls in progress (started, not yet ended).
   int _active = 0;
 
-  double get _extent => 44;
+  double get _extent => widget.itemExtent;
   DateTime get _min => DateTime(widget.min.year, widget.min.month, widget.min.day);
   DateTime get _max => DateTime(widget.max.year, widget.max.month, widget.max.day);
   WheelDate get _current => normalizeWheelDate(_y, _m, _d, min: _min, max: _max);

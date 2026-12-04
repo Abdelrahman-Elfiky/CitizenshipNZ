@@ -4,13 +4,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/app_theme.dart';
+import '../../../core/models/content.dart';
 import '../../../core/providers.dart';
-import '../../../core/utils/blocks_util.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/controls.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/pages.dart';
+import '../services/guide_search.dart';
 import '../widgets/guide_card.dart';
+import '../widgets/guide_search_field.dart';
 
 class GuidesScreen extends ConsumerStatefulWidget {
   const GuidesScreen({super.key});
@@ -22,6 +25,23 @@ class GuidesScreen extends ConsumerStatefulWidget {
 class _GuidesScreenState extends ConsumerState<GuidesScreen> {
   String _query = '';
   String _cat = 'all';
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  GuideSearchIndex? _index;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _setQuery(String v) => setState(() => _query = v);
+
+  void _open(Guide g) {
+    _searchFocus.unfocus(); // so the keyboard does not reappear on the way back
+    context.push('/guides/${g.slug}');
+  }
 
   /// Selects a category and brings its chip to the middle of the row, so the selection is always in view.
   void _select(String id, BuildContext chip) {
@@ -35,16 +55,51 @@ class _GuidesScreenState extends ConsumerState<GuidesScreen> {
         curve: AppMotion.emphasized);
   }
 
+  /// The matching guides (or the empty state), cross-fading when the set of matches changes.
+  Widget _results(GuidesData data, List<Guide> list) {
+    final Widget child = list.isEmpty
+        ? EmptyState(
+            key: const ValueKey('none'),
+            icon: Icons.search_off_rounded,
+            title: 'No guides found',
+            message: 'Nothing matches "${_query.trim()}"${_cat == 'all' ? '' : ' in this category'}. '
+                'Try a different word, or clear the filter.',
+            actionLabel: 'Clear search',
+            onAction: () {
+              _search.clear();
+              setState(() {
+                _query = '';
+                _cat = 'all';
+              });
+            },
+          )
+        : Column(
+            key: ValueKey(list.map((g) => g.slug).join(',')),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                  liveRegion: true,
+                  child: Text('${list.length} guide${list.length == 1 ? '' : 's'}', style: AppText.small)),
+              for (final g in list)
+                Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.lg),
+                    child: GuideCard(guide: g, categories: data.categories, onTap: () => _open(g))),
+            ],
+          );
+    return AnimatedSwitcher(
+      duration: reduceMotion(context) ? Duration.zero : AppMotion.base,
+      switchInCurve: AppMotion.enter,
+      // the outgoing list is removed at once, so old and new cards never overlap or take taps
+      layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(contentProvider).requireValue.guides;
-    final list = [
-      for (final g in data.guides)
-        if ((_cat == 'all' || g.category == _cat) &&
-            (_query.trim().isEmpty ||
-                matchesQuery('${g.title} ${g.desc} ${g.heading}', _query)))
-          g,
-    ];
+    if (!identical(_index?.data, data)) _index = GuideSearchIndex(data);
+    final list = _index!.search(_query, category: _cat == 'all' ? null : _cat);
     final selected = data.categories.where((c) => c.id == _cat).firstOrNull;
     final checklist = AppCard(
           kind: CardKind.brand,
@@ -70,9 +125,7 @@ class _GuidesScreenState extends ConsumerState<GuidesScreen> {
     return StackPage(
       title: 'Guides',
       children: [
-        SearchField(
-            hint: 'Search guides',
-            onChanged: (v) => setState(() => _query = v)),
+        GuideSearchField(controller: _search, focusNode: _searchFocus, onChanged: _setQuery),
         ChipRow(children: [
           Builder(
               builder: (chip) => AppChip(
@@ -90,29 +143,7 @@ class _GuidesScreenState extends ConsumerState<GuidesScreen> {
         ]),
         if (!focused) checklist,
         if (selected != null) SectionHeader(selected.title),
-        if (list.isEmpty)
-          EmptyState(
-            icon: Icons.search_off_rounded,
-            title: 'No guides found',
-            message:
-                'Nothing matches "$_query". Try a different word, or clear the filter.',
-            actionLabel: 'Clear search',
-            onAction: () => setState(() {
-              _query = '';
-              _cat = 'all';
-            }),
-          )
-        else ...[
-          Text('${list.length} guide${list.length == 1 ? '' : 's'}',
-              style: AppText.small),
-          for (final g in list)
-            Padding(
-                padding: const EdgeInsets.only(bottom: 0),
-                child: GuideCard(
-                    guide: g,
-                    categories: data.categories,
-                    onTap: () => context.push('/guides/${g.slug}'))),
-        ],
+        _results(data, list),
         if (focused) checklist,
       ],
     );

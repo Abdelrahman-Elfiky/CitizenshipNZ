@@ -2,7 +2,6 @@
 // Dart behaviour as iOS takes it. They do NOT compile Swift and are not a simulator or device test.
 import 'package:citizenshipnz/app/nav_bar.dart';
 import 'package:citizenshipnz/core/providers.dart';
-import 'package:citizenshipnz/core/widgets/buttons.dart';
 import 'package:citizenshipnz/features/profile/services/avatar_state.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'account_welcome_test.dart' show boot, restart, tap;
+import 'app_helper.dart';
 
 const _existing = <String, Object>{
   'cnz.profile.v1': '{"onboarded":true,"firstName":"Sam","email":"","noTravel":true}',
@@ -26,14 +25,11 @@ void main() {
   final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
 
   for (final (name, size, ratio, top, bottom) in _phones) {
-    testWidgets('$name: welcome, guest, wheel-only setup, with no overflow', (t) async {
+    testWidgets('$name: straight into wheel-only setup, with no overflow', (t) async {
       t.view.padding = FakeViewPadding(top: top, bottom: bottom);
       t.view.viewPadding = FakeViewPadding(top: top, bottom: bottom);
       await boot(t, {}, size: size, ratio: ratio);
-      for (final label in ['Continue as Guest', 'Sign In', 'Create Account']) {
-        expect(find.text(label), findsOneWidget);
-      }
-      await tap(t, 'Continue as Guest');
+      expect(find.text('Sign In'), findsNothing);
       await t.tap(find.text('Get started'));
       await t.pumpAndSettle();
       expect(find.byType(ListWheelScrollView), findsNWidgets(3));
@@ -43,23 +39,19 @@ void main() {
       expect(t.takeException(), isNull);
     }, variant: ios);
 
-    testWidgets('$name: profile buttons in one row, nav bar above the home indicator, reset returns to welcome', (t) async {
+    testWidgets('$name: no account buttons, nav bar above the home indicator, reset returns to setup', (t) async {
       t.view.padding = FakeViewPadding(top: top, bottom: bottom);
       t.view.viewPadding = FakeViewPadding(top: top, bottom: bottom);
       final sem = t.ensureSemantics();
       final prefs = await boot(t, _existing, size: size, ratio: ratio);
-      expect(find.text('Continue as Guest'), findsNothing, reason: 'existing users are not interrupted');
       final logical = size / ratio;
       final tab = find.bySemanticsLabel(RegExp('^Profile, tab '));
       expect(t.getRect(tab).bottom, lessThanOrEqualTo(logical.height - bottom / ratio - 8));
       expect(t.getSize(find.byType(FloatingNavBar)).width, logical.width);
       await t.tap(tab);
       await t.pumpAndSettle();
-      final a = t.getRect(find.widgetWithText(AppButton, 'Sign In'));
-      final b = t.getRect(find.widgetWithText(AppButton, 'Create Account'));
-      expect(a.top, b.top);
-      expect(a.width, closeTo(b.width, 0.5));
-      expect(a.bottom, lessThan(logical.height));
+      expect(find.text('Sign In'), findsNothing);
+      expect(find.text('Create Account'), findsNothing);
 
       final reset = find.text('Reset profile and start again');
       await t.scrollUntilVisible(reset, 300, scrollable: find.byType(Scrollable).first);
@@ -70,10 +62,10 @@ void main() {
       expect(find.byType(CupertinoAlertDialog), findsOneWidget);
       await t.tap(find.text('Reset'));
       await t.pumpAndSettle();
-      expect(find.text('Continue as Guest'), findsOneWidget);
+      expect(find.text('Know exactly when you can apply'), findsOneWidget);
       expect(prefs.getString('cnz.calculator.v1'), isNull);
       await restart(t, prefs);
-      expect(find.text('Continue as Guest'), findsOneWidget);
+      expect(find.text('Know exactly when you can apply'), findsOneWidget);
       expect(t.takeException(), isNull);
       sem.dispose();
     }, variant: ios);

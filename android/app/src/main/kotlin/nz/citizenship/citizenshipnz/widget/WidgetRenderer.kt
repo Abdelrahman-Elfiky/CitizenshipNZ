@@ -12,7 +12,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
 import android.util.TypedValue
-import android.view.View
 import android.widget.RemoteViews
 import nz.citizenship.citizenshipnz.MainActivity
 import nz.citizenship.citizenshipnz.R
@@ -33,10 +32,14 @@ object WidgetRenderer {
         if (ids.isEmpty()) return
         val model = WidgetStore.load(ctx)
         for (id in ids) {
-            // A detailed widget that the user shrinks below ~2 rows falls back to the compact layout.
-            val minH = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-            val detailed = large && (minH == 0 || minH >= 100)
-            mgr.updateAppWidget(id, build(ctx, model, detailed))
+            // The tallest the widget is shown at (portrait). Too short for a ring: fall back to the one-line layout.
+            val height = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            val style = when {
+                height in 1..99 -> Style.ROW
+                large -> Style.LARGE
+                else -> Style.CIRCLE
+            }
+            mgr.updateAppWidget(id, build(ctx, model, style))
         }
     }
 
@@ -47,15 +50,6 @@ object WidgetRenderer {
         Kind.PENDING -> if (m.progress >= 0.75f) MINT else if (m.progress >= 0.4f) SKY else PERIWINKLE
     }
 
-    private fun message(m: WidgetModel): String = when {
-        m.kind == Kind.ELIGIBLE -> "Open the app for details."
-        m.kind == Kind.NONE -> "Open the app to review your trips."
-        m.kind == Kind.MISSING -> "Tap to add your residency date."
-        m.progress >= 0.75f -> "Almost there. Keep going."
-        m.progress >= 0.4f -> "Your journey is progressing."
-        else -> "Your journey has begun."
-    }
-
     private fun open(ctx: Context, route: String): PendingIntent {
         val intent = Intent(ctx, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_ROUTE, route)
@@ -64,83 +58,64 @@ object WidgetRenderer {
         return PendingIntent.getActivity(ctx, route.hashCode(), intent, flags)
     }
 
-    fun build(ctx: Context, m: WidgetModel, detailed: Boolean): RemoteViews {
-        val v = RemoteViews(ctx.packageName, if (detailed) R.layout.widget_large else R.layout.widget_small)
-        val route = if (m.kind == Kind.MISSING) "/residency" else "/dashboard"
-        v.setOnClickPendingIntent(R.id.root, open(ctx, route))
-        val acc = accent(m)
-        val unit = if (m.days == 1) "DAY LEFT" else "DAYS LEFT"
-        if (detailed) {
-            v.setImageViewBitmap(R.id.ring, ring(m.progress, acc))
-            val big = 34f
-            when (m.kind) {
-                Kind.PENDING -> {
-                    v.setTextViewText(R.id.number, m.days.toString())
-                    v.setTextViewText(R.id.unit, unit)
-                    v.setTextViewText(R.id.label, "Remaining until eligibility")
-                    v.setTextViewText(R.id.date, m.dateLabel ?: "")
-                    v.setViewVisibility(R.id.dateBlock, View.VISIBLE)
-                }
-                Kind.ELIGIBLE -> {
-                    v.setTextViewText(R.id.number, "✓")
-                    v.setTextViewText(R.id.unit, "ELIGIBLE")
-                    v.setTextViewText(R.id.label, "You're eligible!")
-                    v.setViewVisibility(R.id.dateBlock, View.GONE)
-                }
-                Kind.NONE -> {
-                    v.setTextViewText(R.id.number, "?")
-                    v.setTextViewText(R.id.unit, "NO DATE")
-                    v.setTextViewText(R.id.label, "No date found yet")
-                    v.setViewVisibility(R.id.dateBlock, View.GONE)
-                }
-                Kind.MISSING -> {
-                    v.setTextViewText(R.id.number, "…")
-                    v.setTextViewText(R.id.unit, "SET UP")
-                    v.setTextViewText(R.id.label, "Finish your setup")
-                    v.setViewVisibility(R.id.dateBlock, View.GONE)
-                }
-            }
-            v.setTextViewTextSize(R.id.number, TypedValue.COMPLEX_UNIT_SP, big)
-            v.setTextViewText(R.id.message, message(m))
-            v.setTextColor(R.id.number, Color.WHITE)
-            v.setTextColor(R.id.unit, acc)
-        } else {
-            when (m.kind) {
-                Kind.PENDING -> {
-                    v.setTextViewText(R.id.number, m.days.toString())
-                    v.setTextViewTextSize(R.id.number, TypedValue.COMPLEX_UNIT_SP, 30f)
-                    v.setTextViewText(R.id.unit, unit)
-                    v.setTextViewText(R.id.sub, m.dateLabel ?: "")
-                }
-                Kind.ELIGIBLE -> {
-                    v.setTextViewText(R.id.number, "You're eligible!")
-                    v.setTextViewTextSize(R.id.number, TypedValue.COMPLEX_UNIT_SP, 18f)
-                    v.setTextViewText(R.id.unit, "ELIGIBLE")
-                    v.setTextViewText(R.id.sub, "Open the app")
-                }
-                Kind.NONE -> {
-                    v.setTextViewText(R.id.number, "No date yet")
-                    v.setTextViewTextSize(R.id.number, TypedValue.COMPLEX_UNIT_SP, 18f)
-                    v.setTextViewText(R.id.unit, "REVIEW TRIPS")
-                    v.setTextViewText(R.id.sub, "Open the app")
-                }
-                Kind.MISSING -> {
-                    v.setTextViewText(R.id.number, "Finish setup")
-                    v.setTextViewTextSize(R.id.number, TypedValue.COMPLEX_UNIT_SP, 18f)
-                    v.setTextViewText(R.id.unit, "CITIZENSHIPNZ")
-                    v.setTextViewText(R.id.sub, "Tap to begin")
-                }
-            }
-            v.setTextColor(R.id.number, Color.WHITE)
-            v.setTextColor(R.id.unit, acc)
+    private enum class Style { ROW, CIRCLE, LARGE }
+
+    private fun build(ctx: Context, m: WidgetModel, style: Style): RemoteViews {
+        val layout = when (style) {
+            Style.ROW -> R.layout.widget_small
+            Style.CIRCLE -> R.layout.widget_circle
+            Style.LARGE -> R.layout.widget_large
         }
+        val v = RemoteViews(ctx.packageName, layout)
+        v.setOnClickPendingIntent(R.id.root, open(ctx, if (m.kind == Kind.MISSING) "/residency" else "/dashboard"))
+        val acc = accent(m)
+        val days = if (m.days == 1) "DAY LEFT" else "DAYS LEFT"
+        val symbol = when (m.kind) { Kind.ELIGIBLE -> "✓"; Kind.NONE -> "?"; else -> "+" }
+        val state = when (m.kind) { Kind.ELIGIBLE -> "ELIGIBLE"; Kind.NONE -> "NO DATE"; Kind.MISSING -> "SET UP"; else -> days }
+        val action = when (m.kind) { Kind.ELIGIBLE -> "Open the app"; Kind.NONE -> "Review your trips"; Kind.MISSING -> "Tap to begin"; else -> m.dateLabel ?: "" }
+        val headline = when (m.kind) {
+            Kind.PENDING -> "${m.days} ${if (m.days == 1) "day" else "days"} left"
+            Kind.ELIGIBLE -> "You're eligible!"
+            Kind.NONE -> "No date yet"
+            Kind.MISSING -> "Finish setup"
+        }
+        val pending = m.kind == Kind.PENDING
+        when (style) {
+            Style.CIRCLE -> {
+                v.setImageViewBitmap(R.id.ring, ring(m.progress, acc))
+                v.setTextViewText(R.id.number, if (pending) m.days.toString() else symbol)
+                v.setTextViewText(R.id.unit, state)
+                v.setTextViewText(R.id.sub, action)
+                v.setContentDescription(R.id.root, if (pending) "$headline, $action" else "$headline. $action")
+            }
+            Style.LARGE -> {
+                v.setImageViewBitmap(R.id.ring, ring(m.progress, acc))
+                v.setTextViewText(R.id.number, if (pending) "${m.percent}%" else symbol)
+                v.setTextViewText(R.id.unit, if (pending) "PASSED" else state)
+                v.setTextViewText(R.id.label, when {
+                    !pending -> "CITIZENSHIPNZ"
+                    m.progress >= 0.75f -> "ALMOST THERE"
+                    else -> "ON YOUR WAY"
+                })
+                v.setTextViewText(R.id.headline, headline)
+                v.setTextViewText(R.id.date, if (pending) "Eligible ${m.dateLabel ?: ""}" else action)
+                v.setTextColor(R.id.label, acc)
+            }
+            Style.ROW -> {
+                v.setTextViewText(R.id.number, if (pending) m.days.toString() else headline)
+                v.setTextViewTextSize(R.id.number, TypedValue.COMPLEX_UNIT_SP, if (pending) 30f else 18f)
+                v.setTextViewText(R.id.unit, if (m.kind == Kind.MISSING) "CITIZENSHIPNZ" else state)
+                v.setTextViewText(R.id.sub, action)
+            }
+        }
+        v.setTextColor(R.id.unit, acc)
         return v
     }
 
     /** Progress ring as a bitmap (RemoteViews cannot host custom views): translucent track, solid accent arc. */
     private fun ring(progress: Float, color: Int): Bitmap {
-        val size = 240
-        val stroke = 20f
+        val size = 360
+        val stroke = 30f
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val rect = RectF(stroke / 2, stroke / 2, size - stroke / 2, size - stroke / 2)

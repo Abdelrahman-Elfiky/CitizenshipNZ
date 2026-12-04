@@ -6,6 +6,13 @@ import org.junit.Test
 class WidgetStoreTest {
     private fun day(iso: String) = WidgetStore.parseIso(iso)
 
+    @Test fun percentRoundsDownAndNeverReachesAHundredWhilePending() {
+        assertEquals(99, WidgetModel(Kind.PENDING, 1, null, 0.9999f).percent)
+        assertEquals(62, WidgetModel(Kind.PENDING, 10, null, 0.629f).percent)
+        assertEquals(100, WidgetModel(Kind.ELIGIBLE, 0, null, 1f).percent)
+        assertEquals(0, WidgetModel(Kind.MISSING, 0, null, 0f).percent)
+    }
+
     @Test fun epochDayHandlesLeapYears() {
         // 2028 is a leap year: 28 Feb -> 1 Mar is two days, not one.
         assertEquals(2L, day("2028-03-01") - day("2028-02-28"))

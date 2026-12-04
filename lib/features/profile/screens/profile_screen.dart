@@ -13,7 +13,6 @@ import '../../../core/widgets/pages.dart';
 import '../../calculator/services/calculator_state.dart';
 import '../../calculator/services/dates.dart';
 import '../services/profile_state.dart';
-import '../../account/widgets/account_section.dart';
 import '../widgets/entries_section.dart';
 import '../widgets/profile_avatar.dart';
 
@@ -35,7 +34,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     if (ok && mounted) {
       ref.read(profileProvider.notifier).resetAll();
-      context.go('/welcome');
+      context.go('/onboarding');
     }
   }
 
@@ -115,7 +114,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ]),
           ),
-          const Reveal(index: 1, child: AccountSection()),
           Reveal(
             index: 1,
             child: GroupedList(children: [

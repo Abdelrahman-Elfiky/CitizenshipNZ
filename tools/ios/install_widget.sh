@@ -41,7 +41,7 @@ for f in "$DIR"/*.swift; do
     CitizenshipWidget.swift|CitizenshipWidgetBundle.swift) continue ;;
   esac
   if grep -q '^[[:space:]]*@main' "$f"; then die "$f also declares @main."; fi
-  if grep -Eq '(struct|class|enum)[[:space:]]+(CitizenshipWidget|CountdownEntry|CountdownProvider|CountdownKind|SmallView|MediumView|LogoTile|Ring)([^A-Za-z0-9_]|$)' "$f"; then
+  if grep -Eq '(struct|class|enum)[[:space:]]+(CitizenshipWidget|CountdownEntry|CountdownProvider|CountdownKind|SmallView|MediumView|LargeView|LogoTile|CountdownRing|Fact|StatusPill)([^A-Za-z0-9_]|$)' "$f"; then
     die "$f declares a type the CitizenshipNZ widget also declares."
   fi
 done

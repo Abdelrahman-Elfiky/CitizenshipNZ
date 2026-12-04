@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'wheel_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'welcome_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Today extends TodayNotifier {
@@ -52,11 +51,9 @@ void main() {
     await _boot(tester, c);
 
     // Step 1: welcome
-    await passWelcome(tester);
     expect(find.text('Know exactly when you can apply'),
         findsOneWidget);
     expect(find.text('Get started'), findsOneWidget);
-    await passWelcome(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
 
@@ -142,8 +139,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('RESET'));
     await tester.pumpAndSettle();
-    expect(find.text('Continue as Guest'), findsOneWidget, reason: 'reset returns to the welcome screen');
-    await passWelcome(tester);
+    expect(find.text('Know exactly when you can apply'), findsOneWidget, reason: 'reset returns to setup');
     expect(find.text('Know exactly when you can apply'),
         findsOneWidget);
     expect(c.read(profileProvider).onboarded, isFalse);
@@ -227,10 +223,8 @@ void main() {
     c.read(profileProvider.notifier).resetAll();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'overflow on the account welcome');
-    await passWelcome(tester);
     expect(find.text('Get started'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'overflow on welcome');
-    await passWelcome(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'overflow on residency');
@@ -270,7 +264,6 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final c = await _container(prefs, tester);
     await _boot(tester, c);
-    await passWelcome(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const ValueKey('wheel-day')), 80, scrollable: find.byType(Scrollable).first);
@@ -314,7 +307,6 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final c = await _container(prefs, tester);
     await _boot(tester, c);
-    await passWelcome(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     await tester.drag(find.byKey(const ValueKey('wheel-day')), const Offset(0, -56));
