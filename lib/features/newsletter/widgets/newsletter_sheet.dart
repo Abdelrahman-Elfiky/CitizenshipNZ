@@ -8,6 +8,7 @@ import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/motion.dart';
 import '../../calculator/models/presence.dart';
+import '../../calculator/services/calculator_state.dart';
 import '../../dashboard/services/eligibility.dart';
 import '../../profile/services/profile_state.dart';
 import '../services/newsletter_state.dart';
@@ -27,6 +28,7 @@ Future<NewsletterOutcome> showNewsletterSheet(
   Map<String, Object?> extra = const {},
   String title = 'Get email updates',
   LeadTransport? transport,
+  ReminderDetails? reminder,
 }) async {
   var subscribed = false;
   await showModalBottomSheet<void>(
@@ -36,7 +38,7 @@ Future<NewsletterOutcome> showNewsletterSheet(
     backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (ctx) => _NewsletterSheetBody(
-      controller: NewsletterFormController(prefillEmail: prefillEmail, placement: placement, extra: extra, transport: transport),
+      controller: NewsletterFormController(prefillEmail: prefillEmail, placement: placement, extra: extra, reminder: reminder, transport: transport),
       title: title,
       onSubscribed: () => subscribed = true,
     ),
@@ -56,6 +58,7 @@ Future<void> openNewsletterSheet(BuildContext context, WidgetRef ref, {bool auto
     context,
     prefillEmail: ref.read(profileProvider).email,
     placement: auto ? placementResult : placementContact,
+    reminder: ReminderDetails.from(result, ref.read(calculatorProvider).trips),
     extra: {if (result != null) 'eligible_now': result.status == EligibilityStatus.eligibleNow},
     title: auto
         ? (result?.status == EligibilityStatus.eligibleNow ? 'Take the checklist with you' : 'Stay up to date on your journey')
@@ -126,7 +129,7 @@ class _NewsletterSheetBodyState extends State<_NewsletterSheetBody> {
           const SizedBox(height: 14),
           Semantics(liveRegion: true, header: true, child: const Text("You're in.", style: AppText.h2)),
           const SizedBox(height: 6),
-          const Text('Check your inbox for a confirmation email. You can unsubscribe from any email.', style: AppText.body),
+          Text(successMessage(c), style: AppText.body),
           const SizedBox(height: 18),
           AppButton(label: 'Done', onPressed: () => Navigator.of(context).pop()),
         ],
