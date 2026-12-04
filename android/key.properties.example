@@ -1,0 +1,6 @@
+# Copy to android/key.properties (ignored by git) and fill in. Never commit the real file or the keystore.
+# storeFile: full path to the .jks file, written with forward slashes.
+storeFile=C:/Users/YOUR_NAME/cnz-upload.jks
+storePassword=YOUR_PASSWORD
+keyAlias=upload
+keyPassword=YOUR_PASSWORD

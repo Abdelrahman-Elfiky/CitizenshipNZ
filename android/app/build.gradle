@@ -5,6 +5,21 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Upload key for Google Play. android/key.properties and the keystore stay on the build computer, never in git.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+def hasUploadKey = keystorePropertiesFile.exists()
+if (hasUploadKey) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+// A store bundle must never be signed with the debug key.
+gradle.taskGraph.whenReady { graph ->
+    if (!hasUploadKey && graph.allTasks.any { it.project == project && it.name == 'bundleRelease' }) {
+        throw new GradleException('android/key.properties is missing: copy key.properties.example and fill it in.')
+    }
+}
+
 android {
     namespace = "nz.citizenship.citizenshipnz"
     compileSdk = flutter.compileSdkVersion
@@ -32,11 +47,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasUploadKey) {
+            release {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            // The upload key when key.properties exists; otherwise the debug key, so release APKs still run locally.
+            signingConfig = hasUploadKey ? signingConfigs.release : signingConfigs.debug
             // Shrink the Java/Kotlin code (R8) and drop unused resources: smaller dex and resources.arsc.
             minifyEnabled true
             shrinkResources true
