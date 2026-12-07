@@ -15,8 +15,8 @@ import 'presence_timeline.dart';
 String _n(int v) =>
     v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
-/// Green when complete, amber when outstanding.
-Color _tone(bool done) => done ? AppColors.success : AppColors.warning;
+/// Green when complete, brand blue while still pending (not an error).
+Color _tone(bool done) => done ? AppColors.success : AppColors.brand;
 
 class _RequirementRow extends StatelessWidget {
   const _RequirementRow(
@@ -41,7 +41,7 @@ class _RequirementRow extends StatelessWidget {
       child: ExcludeSemantics(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(done ? Icons.check_circle_rounded : Icons.schedule_rounded,
+            Icon(done ? Icons.check_circle_rounded : Icons.hourglass_top_rounded,
                 size: 20, color: c),
             const SizedBox(width: 8),
             Expanded(
@@ -124,7 +124,7 @@ class _CardHeader extends StatelessWidget {
       const SizedBox(width: 8),
       Flexible(
         flex: 2,
-        child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: AppBadge(badge, tone: done ? Tone.success : Tone.warning)),
+        child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: AppBadge(badge, tone: done ? Tone.success : Tone.brand)),
       ),
     ]);
   }
@@ -163,7 +163,7 @@ class EligibilityBreakdown extends StatelessWidget {
                 _StatTile(icon: Icons.flag_rounded, label: 'Required', value: _n(requiredTotalDays)),
                 _StatTile(icon: Icons.flight_takeoff_rounded, label: 'Days outside NZ', value: _n(outside), tint: AppColors.muted),
                 _StatTile(
-                    icon: p.totalShortfall == 0 ? Icons.check_circle_rounded : Icons.hourglass_bottom_rounded,
+                    icon: p.totalShortfall == 0 ? Icons.check_circle_rounded : Icons.hourglass_top_rounded,
                     label: 'Still needed',
                     value: p.totalShortfall == 0 ? 'None' : _n(p.totalShortfall),
                     color: _tone(p.totalShortfall == 0),

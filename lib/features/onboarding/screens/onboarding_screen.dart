@@ -24,9 +24,11 @@ import '../../dashboard/services/eligibility.dart';
 import '../../newsletter/services/newsletter_state.dart';
 import '../../newsletter/widgets/newsletter_form.dart';
 import '../../profile/services/profile_state.dart';
-import '../widgets/journey_panel.dart';
+import '../widgets/chapter_headline.dart';
+import '../widgets/trust_boxes.dart';
 
-const _stepCount = 6;
+/// Setup steps shown in the progress bar: welcome to "Stay in the loop". The result screen after them is not a step.
+const _stepCount = 5;
 
 /// First-run setup: welcome, residency date, travel history, optional profile, optional email updates, then the
 /// eligibility result.
@@ -114,8 +116,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Android's date step continues its navy panel up behind the progress bar.
-    final dark = _step == 0 || _step == 5 || (_step == 1 && defaultTargetPlatform == TargetPlatform.android);
+    // The date step continues its navy panel up behind the progress bar.
+    final dark = _step == 0 || _step == 1 || _step == 5;
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -130,7 +132,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: Column(children: [
               _Header(
                   step: _step,
-                  progress: _step != 1 || defaultTargetPlatform != TargetPlatform.android,
                   dark: dark,
                   onBack: _step == 0 ? null : () => _go(_step - 1)),
               Expanded(
@@ -181,9 +182,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.step, required this.dark, required this.onBack, this.progress = true});
-  /// Off where the screen has its own picture of the journey (Android date step), so nothing reads as a step counter.
-  final bool progress;
+  const _Header({required this.step, required this.dark, required this.onBack});
   final int step;
   final bool dark;
   final VoidCallback? onBack;
@@ -204,7 +203,7 @@ class _Header extends StatelessWidget {
                   icon: Icon(Icons.arrow_back_rounded, color: fg),
                   onPressed: onBack),
         ),
-        if (progress) Expanded(
+        if (step < _stepCount) Expanded(
           child: Semantics(
             label: 'Step ${step + 1} of $_stepCount',
             child: ExcludeSemantics(
@@ -268,53 +267,71 @@ class _Welcome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
+    // Short phones put a smaller logo beside the name, so everything fits without scrolling.
+    final short = MediaQuery.sizeOf(context).height < 700;
+    final logo = ExcludeSemantics(
+      child: Container(
+        width: short ? 52 : 72,
+        height: short ? 52 : 72,
+        padding: EdgeInsets.all(short ? 7 : 10),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(short ? 14 : 20)),
+        child: Image.asset('assets/brand/kiwi-logo-512.png', cacheWidth: 256, filterQuality: FilterQuality.medium),
+      ),
+    );
+    final name = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Semantics(
+        label: 'CitizenshipNZ',
+        child: ExcludeSemantics(
+          child: Text.rich(
+            const TextSpan(children: [
+              TextSpan(text: 'Citizenship', style: TextStyle(color: Colors.white)),
+              TextSpan(text: 'NZ', style: TextStyle(color: Color(0xFF8FA2FF))),
+            ]),
+            style: AppText.hero.copyWith(fontSize: 28, letterSpacing: -0.6),
+          ),
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text('NZ citizenship calculator', style: AppText.small.copyWith(color: AppColors.onDarkMuted)),
+    ]);
     return Column(children: [
       Container(
         width: double.infinity,
         decoration: const BoxDecoration(color: AppColors.nav, borderRadius: BorderRadius.vertical(bottom: Radius.circular(28))),
-        padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.sm, AppSpace.xl, AppSpace.xl),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ExcludeSemantics(
-            child: Container(
-              width: 72,
-              height: 72,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-              child: Image.asset('assets/brand/kiwi-logo-512.png', cacheWidth: 256, filterQuality: FilterQuality.medium),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Semantics(
-            label: 'CitizenshipNZ',
-            child: ExcludeSemantics(
-              child: Text.rich(
-                const TextSpan(children: [
-                  TextSpan(text: 'Citizenship', style: TextStyle(color: Colors.white)),
-                  TextSpan(text: 'NZ', style: TextStyle(color: Color(0xFF8FA2FF))),
-                ]),
-                style: AppText.hero.copyWith(fontSize: 28, letterSpacing: -0.6),
+        padding: EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.sm, AppSpace.xl, short ? AppSpace.lg : AppSpace.xl),
+        child: short
+            ? Row(children: [logo, const SizedBox(width: 14), Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: name))])
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [logo, const SizedBox(height: 14), name]),
+      ),
+      // No scrolling: the content is sized to fit. Only where it cannot (very large text on a very small phone) is it
+      // scaled down as a whole, so nothing is ever clipped or hidden behind the button.
+      Expanded(
+        child: Container(
+          width: double.infinity,
+          color: AppColors.pageBg,
+          child: LayoutBuilder(
+            builder: (context, box) => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: box.maxWidth,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(AppSpace.xl, short ? AppSpace.md : AppSpace.xl, AppSpace.xl, AppSpace.xs),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Semantics(header: true, child: const Text('Know exactly when you can apply', style: AppText.h1)),
+                    const SizedBox(height: 8),
+                    const Text('Add your residency date and trips to find your earliest eligibility date.', style: AppText.body),
+                    SizedBox(height: short ? AppSpace.md : AppSpace.xl),
+                    const Reveal(index: 1, child: _Benefit(icon: Icons.donut_large_outlined, text: 'A live countdown to your date')),
+                    const Reveal(index: 2, child: _Benefit(icon: Icons.flight_takeoff_outlined, text: 'Updates as you add trips')),
+                    const Reveal(index: 3, child: _Benefit(icon: Icons.lock_outline_rounded, text: 'No account needed')),
+                    SizedBox(height: short ? AppSpace.xs : AppSpace.md),
+                    const TrustBoxes(),
+                  ]),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 2),
-          Text('NZ citizenship calculator', style: AppText.small.copyWith(color: AppColors.onDarkMuted)),
-        ]),
-      ),
-      Expanded(
-        child: ColoredBox(
-          color: AppColors.pageBg,
-          child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.xl, AppSpace.xl, AppSpace.md),
-          children: [
-            Semantics(header: true, child: const Text('Know exactly when you can apply', style: AppText.h1)),
-            const SizedBox(height: 8),
-            const Text('Tell us when your residency began and where you have travelled. We work out your earliest potential eligibility date and keep it up to date.', style: AppText.body),
-            const SizedBox(height: AppSpace.xl),
-            const Reveal(index: 1, child: _Benefit(icon: Icons.donut_large_outlined, title: 'A live countdown', text: 'See exactly how many days are left.')),
-            const Reveal(index: 2, child: _Benefit(icon: Icons.flight_takeoff_outlined, title: 'Travel-aware', text: 'Add trips and see how they change your date.')),
-            const Reveal(index: 3, child: _Benefit(icon: Icons.lock_outline_rounded, title: 'Private by design', text: 'No account needed. Your details stay on this device.')),
-          ],
-        ),
         ),
       ),
       Container(
@@ -327,24 +344,17 @@ class _Welcome extends StatelessWidget {
 }
 
 class _Benefit extends StatelessWidget {
-  const _Benefit({required this.icon, required this.title, required this.text});
+  const _Benefit({required this.icon, required this.text});
   final IconData icon;
-  final String title;
   final String text;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 18),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, size: 24, color: AppColors.nav),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: AppText.title),
-              const SizedBox(height: 2),
-              Text(text, style: AppText.small),
-            ]),
-          ),
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          Icon(icon, size: 22, color: AppColors.nav),
+          const SizedBox(width: 14),
+          Expanded(child: Text(text, style: AppText.title)),
         ]),
       );
 }
@@ -369,8 +379,10 @@ class _Residency extends ConsumerWidget {
       error: err,
       hint: 'Have a Permanent Resident Visa? Use the earlier Resident Visa date.',
       onChanged: (v) => ref.read(calculatorProvider.notifier).setVisa(v),
-      framed: defaultTargetPlatform == TargetPlatform.android,
-      above: defaultTargetPlatform == TargetPlatform.android ? const JourneyPanel() : null,
+      framed: true,
+      // iPhone keeps its usual wheel row height; only Android enlarges the rows on tall screens.
+      roomyRows: defaultTargetPlatform == TargetPlatform.android,
+      above: const ChapterHeadline(),
       actions: [
         PrimaryCtaButton(label: 'Continue', onPressed: onNext),
       ],
@@ -584,6 +596,7 @@ class _NewsletterStepState extends ConsumerState<_NewsletterStep> {
   late final NewsletterFormController _c = NewsletterFormController(
       prefillEmail: ref.read(profileProvider).email, placement: placementOnboarding,
       reminder: ReminderDetails.from(ref.read(eligibilityProvider), ref.read(calculatorProvider).trips),
+      eligibleNow: ref.read(eligibilityProvider)?.status == EligibilityStatus.eligibleNow,
       transport: ref.read(leadTransportProvider));
 
   @override
@@ -622,14 +635,14 @@ class _NewsletterStepState extends ConsumerState<_NewsletterStep> {
           }
           return _StepFrame(
             actions: [
-              AppButton(label: 'Subscribe', loading: _c.sending, onPressed: _c.sending ? null : _subscribe),
+              AppButton(label: _c.reminder == null ? 'Subscribe' : 'Remind me', loading: _c.sending, onPressed: _c.sending ? null : _subscribe),
               const SizedBox(height: 4),
               AppButton(label: 'Skip for now', kind: ButtonKind.ghost, onPressed: _c.sending ? null : _skip),
             ],
             children: [
               Semantics(header: true, child: const Text('Stay in the loop', style: AppText.h1)),
               const SizedBox(height: 8),
-              const Text('Entirely optional: skip it any time. If you subscribe, the checklist and DIA rule updates come with it, and Across The Ditch is an extra you can choose. You can unsubscribe from any email.', style: AppText.body),
+              const Text('Entirely optional: skip it any time.', style: AppText.body),
               const SizedBox(height: AppSpace.xl),
               AppCard(child: NewsletterFields(controller: _c)),
             ],
@@ -639,7 +652,7 @@ class _NewsletterStepState extends ConsumerState<_NewsletterStep> {
 }
 
 /// Results reveal: the countdown on navy first, then a light sheet slides up with the presence summary and the
-/// estimate wording. All figures come from the existing engine result.
+/// result note. All figures come from the existing engine result.
 class _Results extends ConsumerStatefulWidget {
   const _Results({required this.onFinish});
   final VoidCallback onFinish;
@@ -694,7 +707,7 @@ class _ResultsState extends ConsumerState<_Results> with SingleTickerProviderSta
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.sm, AppSpace.xl, AppSpace.md),
-          child: Semantics(header: true, child: Text(name.isEmpty ? 'Your eligibility estimate' : '$name, here is your estimate', style: AppText.small.copyWith(color: AppColors.onDarkMuted, fontSize: 15))),
+          child: Semantics(header: true, child: Text(name.isEmpty ? 'Your eligibility result' : '$name, here is your result', style: AppText.small.copyWith(color: AppColors.onDarkMuted, fontSize: 15))),
         ),
         Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg), child: EligibilityHero(result: r)),
         const SizedBox(height: AppSpace.lg),
@@ -707,7 +720,7 @@ class _ResultsState extends ConsumerState<_Results> with SingleTickerProviderSta
             padding: EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.xl, AppSpace.xl, AppSpace.lg + bottom),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(met ? Icons.check_circle_rounded : Icons.schedule_rounded, color: met ? AppColors.success : AppColors.warning),
+                Icon(met ? Icons.check_circle_rounded : Icons.hourglass_top_rounded, color: met ? AppColors.success : AppColors.brand),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -724,8 +737,8 @@ class _ResultsState extends ConsumerState<_Results> with SingleTickerProviderSta
               ]),
               const SizedBox(height: AppSpace.lg),
               Text(
-                'This date is an estimate based on the dates you entered. It is not an official decision and does not guarantee your citizenship application will be approved. Confirm with the official DIA presence calculator before you apply.',
-                style: AppText.small.copyWith(color: AppColors.amber, height: 1.5),
+                'Calculated from your residency date and trips. It is not an official decision, so check it with the DIA presence calculator before you apply.',
+                style: AppText.small.copyWith(height: 1.5),
               ),
               const SizedBox(height: AppSpace.xl),
               PrimaryCtaButton(label: 'Go to my dashboard', onPressed: widget.onFinish),

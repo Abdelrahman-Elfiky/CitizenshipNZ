@@ -26,12 +26,16 @@ class ImmersiveDateStage extends StatelessWidget {
     this.safeTop = false,
     this.framed = false,
     this.above,
+    this.roomyRows = true,
   });
 
   /// Fills the space over the wheel (framed layout only).
   final Widget? above;
 
-  /// Android first-time setup: [above] sits on navy that runs down behind the top of the wheel's raised frame.
+  /// Taller wheel rows on tall screens (framed layout only).
+  final bool roomyRows;
+
+  /// First-time setup: [above] sits on navy that runs down behind the top of the wheel's raised frame.
   final bool framed;
 
   final String title;
@@ -84,7 +88,7 @@ class ImmersiveDateStage extends StatelessWidget {
     final short = MediaQuery.sizeOf(context).height < 700; // fewer wheel rows on small screens
     final top = safeTop ? MediaQuery.paddingOf(context).top : 0.0;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final tall = framed && MediaQuery.sizeOf(context).height >= 780;
+    final tall = framed && roomyRows && MediaQuery.sizeOf(context).height >= 780;
     final selector = Semantics(
       container: true,
       explicitChildNodes: true,

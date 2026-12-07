@@ -73,15 +73,14 @@ void main() {
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
       final boxes = t.widgetList<AppCheckbox>(find.byType(AppCheckbox)).toList();
-      expect(boxes.length, 2);
-      expect(boxes[0].checked, isTrue);
-      expect(boxes[1].checked, isFalse);
-      // the first option cannot be unticked, however often it is tapped
+      expect(boxes.length, 1, reason: 'the required item has a tick, not a checkbox');
+      expect(boxes.single.checked, isFalse);
+      // tapping the required item changes nothing
       await t.ensureVisible(find.text(requiredChoiceLabel));
       await t.tap(find.text(requiredChoiceLabel));
       await t.tap(find.text(requiredChoiceLabel));
       await t.pumpAndSettle();
-      expect(t.widgetList<AppCheckbox>(find.byType(AppCheckbox)).first.checked, isTrue);
+      expect(t.widgetList<AppCheckbox>(find.byType(AppCheckbox)).single.checked, isFalse);
       // the second can be switched on and off freely
       await t.ensureVisible(find.text(atdChoiceLabel));
       await t.tap(find.text(atdChoiceLabel));
@@ -292,12 +291,11 @@ void main() {
       return server;
     }
 
-    testWidgets('the exact wording, always-included / optional tags, and only these two options appear', (t) async {
+    testWidgets('the exact wording, and only these two items appear', (t) async {
       await open(t);
       expect(find.text('The application checklist (PDF) and DIA rule updates'), findsOneWidget);
       expect(find.text('Yes, send me Across The Ditch: the money moves new Kiwis wish they knew sooner'), findsOneWidget);
-      expect(find.text('ALWAYS INCLUDED'), findsOneWidget);
-      expect(find.text('OPTIONAL'), findsOneWidget);
+      expect(find.byType(AppCheckbox), findsOneWidget);
       expect(find.text('Citizenship updates'), findsNothing);
       expect(find.text('Document checklist'), findsNothing);
       expect(find.text('Across The Ditch newsletter'), findsNothing);

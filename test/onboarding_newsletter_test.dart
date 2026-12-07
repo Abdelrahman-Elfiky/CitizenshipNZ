@@ -42,7 +42,8 @@ Future<({ProviderContainer c, List<Map<String, String>> sent})> toNewsletterStep
   await t.pumpAndSettle();
   await t.scrollUntilVisible(find.byKey(const ValueKey('wheel-day')), 80, scrollable: find.byType(Scrollable).first);
   await t.pumpAndSettle();
-  await t.drag(find.byKey(const ValueKey('wheel-day')), const Offset(0, -56));
+  // A 2023 residency date: not yet eligible on the fixed "today", so the reminder form is shown.
+  await t.drag(find.byKey(const ValueKey('wheel-year')), const Offset(0, -56));
   await t.pumpAndSettle();
   await t.tap(find.text('Continue'));
   await t.pumpAndSettle();
@@ -62,58 +63,56 @@ Future<({ProviderContainer c, List<Map<String, String>> sent})> toNewsletterStep
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('the setup step is optional and prefilled with the profile email; the first option starts ticked and locked, the second unticked', (t) async {
+  testWidgets('not yet eligible: the website reminder form, one required line without a checkbox and one unticked box', (t) async {
     final r = await toNewsletterStep(t);
     expect(find.text('Stay in the loop'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 5 of 5'), findsOneWidget);
     expect(find.textContaining('Entirely optional'), findsOneWidget);
+    expect(find.textContaining('Remind me about '), findsOneWidget);
+    expect(find.text(reminderChoiceLabel), findsOneWidget);
+    expect(find.text(atdChoiceLabel), findsOneWidget);
+    expect(find.text(requiredChoiceLabel), findsNothing);
+    expect(find.textContaining(reminderDataNotice), findsOneWidget);
+    expect(t.widgetList<AppCheckbox>(find.byType(AppCheckbox)).map((c) => c.checked).toList(), [false]);
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'sam@example.com');
-    expect(t.widgetList<AppCheckbox>(find.byType(AppCheckbox)).map((c) => c.checked).toList(), [true, false]);
-    // the first cannot be unticked
-    await t.ensureVisible(find.text(requiredChoiceLabel));
-    await t.tap(find.text(requiredChoiceLabel));
-    await t.pumpAndSettle();
-    expect(t.widgetList<AppCheckbox>(find.byType(AppCheckbox)).first.checked, isTrue);
     // a bad email is refused, with no request
     await t.enterText(find.byType(TextField), 'nope');
-    await t.tap(find.text('Subscribe'));
+    await t.tap(find.text('Remind me'));
     await t.pumpAndSettle();
     expect(find.text('Please enter a valid email address.'), findsOneWidget);
     expect(r.sent, isEmpty);
     expect(r.c.read(newsletterProvider).subscribed, isFalse);
   });
 
-  testWidgets('subscribing in setup always sends the first preference, adds Across The Ditch only when ticked, and completes onboarding', (t) async {
+  testWidgets('subscribing always sends the reminders, adds Across The Ditch when ticked, then opens the result screen', (t) async {
     final r = await toNewsletterStep(t);
     await t.ensureVisible(find.text(atdChoiceLabel));
     await t.tap(find.text(atdChoiceLabel));
     await t.pumpAndSettle();
-    await t.tap(find.text('Subscribe'));
+    await t.tap(find.text('Remind me'));
     await t.pumpAndSettle();
     expect(r.sent.single['email'], 'sam@example.com');
     expect(r.sent.single['placement'], 'mobile_onboarding');
-    expect(jsonDecode(r.sent.single['lists']!), ['checklist', 'rule_alerts', 'across_the_ditch']);
+    expect(jsonDecode(r.sent.single['lists']!), ['reminder', 'eligible_email', 'citizenship_updates', 'across_the_ditch']);
     expect(find.text("You're in."), findsOneWidget);
     expect(r.c.read(newsletterProvider).subscribed, isTrue);
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(find.text('EARLIEST POTENTIAL ELIGIBILITY'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Step \d of \d')), findsNothing);
   });
 
-  testWidgets('with only the default selection, subscribing sends just checklist + rule_alerts', (t) async {
+  testWidgets('left unticked, Across The Ditch is not sent', (t) async {
     final r = await toNewsletterStep(t);
-    expect(find.text(requiredChoiceLabel), findsOneWidget);
-    expect(find.text(atdChoiceLabel), findsOneWidget);
-    expect(find.text('ALWAYS INCLUDED'), findsOneWidget);
-    expect(find.text('OPTIONAL'), findsOneWidget);
-    await t.tap(find.text('Subscribe'));
+    await t.tap(find.text('Remind me'));
     await t.pumpAndSettle();
-    expect(jsonDecode(r.sent.single['lists']!), ['checklist', 'rule_alerts']);
+    expect(jsonDecode(r.sent.single['lists']!), ['reminder', 'eligible_email', 'citizenship_updates']);
     expect(r.sent.single['newsletter'], '');
   });
 
   testWidgets('a server refusal shows its message and does not claim success; Skip for now still works', (t) async {
     final r = await toNewsletterStep(t, reply: {'success': false, 'message': "We can't deliver to that address. Please try a different email."});
-    await t.tap(find.text('Subscribe'));
+    await t.tap(find.text('Remind me'));
     await t.pumpAndSettle();
     expect(find.textContaining("can't deliver"), findsOneWidget);
     expect(find.text("You're in."), findsNothing);

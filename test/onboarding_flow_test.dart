@@ -5,6 +5,7 @@ import 'package:citizenshipnz/features/calculator/services/calculator_state.dart
 import 'package:citizenshipnz/features/calculator/services/dates.dart';
 import 'package:citizenshipnz/features/dashboard/services/eligibility.dart';
 import 'package:citizenshipnz/features/profile/services/profile_state.dart';
+import 'package:citizenshipnz/core/widgets/cards.dart';
 import 'package:flutter/material.dart';
 import 'wheel_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,15 +99,19 @@ void main() {
 
     // Step 5: optional email updates. Nothing is ticked, nothing is sent, and Skip for now moves on.
     expect(find.text('Stay in the loop'), findsOneWidget);
-    expect(find.text('Subscribe'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 5 of 5'), findsOneWidget);
+    expect(find.text('Subscribe'), findsOneWidget); // already eligible with a 2022 date
     await tester.tap(find.text('Skip for now'));
     await tester.pumpAndSettle();
 
-    // Step 6: results from the shared engine
-    expect(find.text('Sam, here is your estimate'), findsOneWidget);
+    // Result screen (not a setup step): from the shared engine, with no progress bar and no estimate wording.
+    expect(find.bySemanticsLabel(RegExp(r'^Step \d of \d')), findsNothing);
+    expect(find.textContaining('estimate'), findsNothing);
+    expect(find.text('Sam, here is your result'), findsOneWidget);
     expect(find.text('EARLIEST POTENTIAL ELIGIBILITY'), findsOneWidget);
-    await tester.scrollUntilVisible(find.textContaining('does not guarantee'), 150, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
-    expect(find.textContaining('does not guarantee'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('not an official decision'), 150, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
+    expect(find.textContaining('not an official decision'), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
     await tester.scrollUntilVisible(find.text('Go to my dashboard'), 150, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
     await tester.ensureVisible(find.text('Go to my dashboard'));
     await tester.pumpAndSettle();
@@ -116,8 +121,9 @@ void main() {
     // Dashboard
     expect(find.text('Hello, Sam'), findsOneWidget);
     expect(find.text('EARLIEST POTENTIAL ELIGIBILITY'), findsOneWidget);
-    expect(find.textContaining('Estimate only'), findsOneWidget);
+    expect(find.textContaining('Calculated from your dates'), findsOneWidget);
     expect(find.text('Physical presence'), findsOneWidget);
+    expect(find.byType(IndependenceNotice), findsNothing);
     expect(find.text('Plan a trip'), findsOneWidget);
     expect(find.bySemanticsLabel('Dashboard, tab 1 of 5'), findsOneWidget);
     expect(c.read(profileProvider).onboarded, isTrue);
