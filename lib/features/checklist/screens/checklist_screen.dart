@@ -31,7 +31,8 @@ class ChecklistScreen extends ConsumerStatefulWidget {
 class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
   bool _celebrate = false;
 
-  Future<void> _share(AppContent c, ChecklistState s, Progress p) async {
+  Future<void> _share(
+      AppContent c, ChecklistState s, Progress p, Rect? origin) async {
     final lines = <String>[];
     for (final g in c.checklist) {
       lines.add(g.title);
@@ -40,8 +41,10 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
       }
       lines.add('');
     }
+    // iOS anchors the share sheet to the tapped button and refuses to open it without that rectangle.
     await Share.share(
-        'NZ citizenship document checklist (${p.done}/${p.total})\n\n${lines.join('\n')}');
+        'NZ citizenship document checklist (${p.done}/${p.total})\n\n${lines.join('\n')}',
+        sharePositionOrigin: origin);
   }
 
   @override
@@ -166,13 +169,26 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
                     ),
                     const SizedBox(height: AppSpace.lg),
                     Wrap(spacing: 8, runSpacing: 8, children: [
-                      AppButton(
-                          label: 'Share list',
-                          kind: ButtonKind.soft,
-                          compact: true,
-                          fullWidth: false,
-                          icon: Icons.ios_share_rounded,
-                          onPressed: () => _share(c, s, p)),
+                      Builder(
+                        builder: (button) => AppButton(
+                            label: 'Share list',
+                            kind: ButtonKind.soft,
+                            compact: true,
+                            fullWidth: false,
+                            icon: Icons.ios_share_rounded,
+                            onPressed: () {
+                              final box =
+                                  button.findRenderObject() as RenderBox?;
+                              _share(
+                                  c,
+                                  s,
+                                  p,
+                                  box == null
+                                      ? null
+                                      : box.localToGlobal(Offset.zero) &
+                                          box.size);
+                            }),
+                      ),
                       AppButton(
                         label: 'Clear ticks',
                         kind: ButtonKind.danger,

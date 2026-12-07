@@ -55,48 +55,17 @@ No new Flutter packages. The only new build dependency is `junit:junit:4.13.2` f
 ## Add the widget to a phone
 - Android: long-press the home screen -> Widgets -> CitizenshipNZ -> pick "Citizenship countdown" (compact or detailed).
   Open the app once so it can push your data; before that the widget says "Finish setup".
-- iOS: long-press the home screen -> + -> search "Citizenship" -> choose small or medium -> Add Widget.
+- iOS: long-press the home screen -> + -> search "Citizenship" -> choose small, medium or large -> Add Widget.
 
-## iOS: Mac / Xcode checklist (nothing below has been done or tested; prepared on Windows)
-`Runner.xcodeproj/project.pbxproj` was deliberately NOT edited on Windows. Everything here needs macOS + Xcode.
-Current project facts (read from `project.pbxproj`): Runner `IPHONEOS_DEPLOYMENT_TARGET = 12.0`,
-`TARGETED_DEVICE_FAMILY = "1,2"`, bundle id `nz.citizenship.citizenshipnz`, no widget target yet.
-
-**Decisions**
-- iPhone only for now (no iPad), portrait only. Widget extension deployment target: **iOS 16.0**. The app target may stay
-  on its current deployment target unless Xcode requires otherwise.
-- App Group: `group.nz.citizenship.citizenshipnz`. Bundle ids: Runner `nz.citizenship.citizenshipnz`, widget
-  `nz.citizenship.citizenshipnz.CitizenshipWidget`.
-
-**Steps**
-1. Open `ios/Runner.xcworkspace`. Select the Runner target -> General -> Supported Destinations: keep **iPhone only**
-   (this sets `TARGETED_DEVICE_FAMILY = 1`; remove iPad). `Info.plist` already lists portrait only for iPhone. (The
-   `UISupportedInterfaceOrientations~ipad` key was left untouched; it is ignored once iPad is removed and can be deleted.)
-2. File -> New -> Target -> Widget Extension, name `CitizenshipWidget`, untick "Include Live Activity" and "Include
-   Configuration App Intent". Set the extension's **Minimum Deployments to iOS 16.0**.
-3. Delete the generated Swift/asset files and add the existing ones from `ios/CitizenshipWidget/`
-   (`CitizenshipWidget.swift`, `Info.plist`, `CitizenshipWidget.entitlements`, `Assets.xcassets`, `PrivacyInfo.xcprivacy`)
-   to the extension target only. Point the target's Info.plist and entitlements build settings at those files.
-4. Signing & Capabilities: select your team on BOTH targets (Runner and CitizenshipWidget). Add "App Groups" with
-   `group.nz.citizenship.citizenshipnz` to both; use `ios/Runner/Runner.entitlements` for Runner and
-   `CitizenshipWidget.entitlements` for the widget. The group must exist under your Apple developer account
-   (Certificates, Identifiers & Profiles -> Identifiers -> App Groups) and both App IDs must have it enabled.
-5. Embedding: Runner target -> General -> Frameworks, Libraries and Embedded Content (or Build Phases -> "Embed
-   Foundation Extensions") must include `CitizenshipWidget.appex` with "Embed Without Signing" unchecked as Xcode sets it.
-6. Privacy manifests: add `ios/Runner/PrivacyInfo.xcprivacy` to the Runner target and
-   `ios/CitizenshipWidget/PrivacyInfo.xcprivacy` to the widget target (tick "Copy bundle resources"). Then Product ->
-   Archive -> Generate Privacy Report and confirm no undeclared required-reason APIs (this also covers Flutter's own
-   framework manifest, which could not be inspected on Windows).
-7. Launch screen: `Base.lproj/LaunchScreen.storyboard` background is `#0B0B0C` (matches Android). Delete the app and
-   reinstall once when testing: iOS caches launch screens.
-8. Real iPhone test (not yet done): build and run; open the app (it pushes the first snapshot); add the widget; tap the
-   widget with the app (a) killed, (b) in the background, (c) in the foreground, for both `citizenshipnz://dashboard`
-   and `citizenshipnz://residency`; change the residency date and check the widget updates; check portrait lock.
-
-**Deep links (iOS)**: a widget tap arrives as `citizenshipnz://<route>`. `AppDelegate` keeps it pending and, if the
-Flutter engine is up, pushes it with `openRoute` to the Dart handler (`WidgetBridge.listenForRoutes`, iOS only). The route
-is cleared natively only once Dart confirms it; otherwise Dart picks it up through `consumeLaunchRoute` on first frame or
-resume. Only `dashboard` and `residency` are accepted. Android is unchanged (Intent extra + `consumeLaunchRoute`).
+## iOS project setup (committed; no manual Xcode steps)
+- `Runner.xcodeproj` contains the `CitizenshipWidgetExtension` target. iPhone only. App minimum iOS 15.0, widget 16.0.
+- Bundle ids `nz.citizenship.citizenshipnz` and `.CitizenshipWidget`, team `CXLQP3Z58G`, App Group
+  `group.nz.citizenship.citizenshipnz` on both (`Runner/Runner.entitlements`, `CitizenshipWidgetExtension.entitlements`).
+- The extension takes its version numbers from `Flutter/Generated.xcconfig`, so they always match the app.
+- Keep `AvatarPicker.swift` separate from `AppDelegate.swift`: with the iOS 27.2 SDK a file importing both PhotosUI and
+  WidgetKit cannot see any `PHPicker*` type.
+- `tools/ios/install_widget.sh` was for the earlier setup, when the target existed only on one Mac; it is not needed now.
+- The Simulator supports debug builds only (Flutter refuses release there); check release with a device build.
 
 ## Test status
 Verified here: Flutter unit tests of the snapshot mapping (`test/widget_snapshot_test.dart`); Android JVM unit tests of
@@ -116,23 +85,15 @@ On the Mac:
 5. Widget taps, for both dashboard and residency: app killed (cold start), app in background, app in foreground. Each must open the right screen, with no error page.
 6. iOS 27 simulator: the app launches without the UIScene crash.
 
-## iOS widget design and installing it into the Mac's target (not yet compiled or tested)
+## iOS widget design
+Small: progress ring with days left, expected date under it. Medium: ring, status, eligibility date, share of time
+passed. Large: status, large ring, share of time passed, resident-since and eligibility dates. Plus a Lock Screen
+rectangle. Same colours, states and tap destinations as Android.
 
-* `ios/CitizenshipWidget/CitizenshipWidget.swift` follows the Android widget: small = Android compact layout, medium = Android detailed layout; same colours, wording, states and tap destinations. Lock-screen rectangle kept. No large size.
-* Differences iOS imposes: the system sets the corner radius and widget sizes; iOS uses its own font.
-* `ios/CitizenshipWidget/CitizenshipWidgetBundle.swift` is the only `@main` and registers only `CitizenshipWidget`. Xcode's sample `CitizenshipWidgetControl.swift` (and any sample intent or live activity file) may stay in the target; it is no longer registered.
-* Data is unchanged: App Group `group.nz.citizenship.citizenshipnz`, key `cnz.widget.snapshot`, kind `CitizenshipCountdown`, `citizenshipnz://dashboard|residency`.
-* On the Mac, from the project folder: `git fetch origin`, then `git show origin/main:tools/ios/install_widget.sh | bash`. It copies the three items into the folder Xcode created, after backing it up; it does not edit the project file. Then clean, build, install, remove the old widget and add it again.
-* Before a later `git pull` on the Mac, check `git status`: if the Xcode folder is `ios/CitizenshipWidget`, git may refuse to overwrite the untracked or modified widget files. Back them up first; do not reset the project.
+Checked on the iOS 27.2 Simulator: small and large with real app data (eligible state). Not yet checked: medium, Lock
+Screen, the other three states, and anything on a physical iPhone.
 
-## iOS profile photo (not yet compiled or tested on a Mac)
-`AvatarPicker` in `ios/Runner/AppDelegate.swift` uses `PHPickerViewController` (iOS 14+) on channel
-`nz.citizenship/avatar` (`pick`, `prune`, `resolve`). No photo permission or Info.plist key is needed. On the Mac, build,
-then check: choose, cancel, swipe the picker away, replace, remove, restart, and install an update over the app.
-
-## iOS layouts (not yet compiled or tested on a Mac)
-The iOS widget no longer copies the Android layouts. Small: progress ring with days left, expected date under it.
-Medium: ring, status, eligibility date, share of time passed. Large (new family, `systemLarge`): status, large ring,
-share of time passed, resident-since and eligibility dates. The ring is time passed from residency start to the
-engine's earliest date. Snapshot format, App Group, kind, deep links and timeline are unchanged; Android is unchanged.
-On the Mac check small, medium, large and Lock Screen, in all four states, on a small and a large phone.
+## iOS profile photo
+`ios/Runner/AvatarPicker.swift` uses `PHPickerViewController` on channel `nz.citizenship/avatar` (`pick`, `prune`,
+`resolve`). No photo permission is needed. Checked on the Simulator: choose a photo, 512x512 JPEG stored, still shown
+after reinstalling over the app.

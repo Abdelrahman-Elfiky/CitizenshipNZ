@@ -38,16 +38,18 @@ function chunk(type, data) {
   crc.writeUInt32BE(crc32(td));
   return Buffer.concat([len, td, crc]);
 }
-function png(size, rgba) {
+// `opaque` writes RGB with no alpha channel: the App Store rejects iOS icons that have one.
+function png(size, rgba, opaque = false) {
+  const bpp = opaque ? 3 : 4;
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
   ihdr[8] = 8;
-  ihdr[9] = 6;
-  const raw = Buffer.alloc((size * 4 + 1) * size);
+  ihdr[9] = opaque ? 2 : 6;
+  const raw = Buffer.alloc((size * bpp + 1) * size);
   for (let y = 0; y < size; y++) {
-    raw[y * (size * 4 + 1)] = 0;
-    rgba.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
+    raw[y * (size * bpp + 1)] = 0;
+    for (let x = 0; x < size; x++) rgba.copy(raw, y * (size * bpp + 1) + 1 + x * bpp, (y * size + x) * 4, (y * size + x) * 4 + bpp);
   }
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
@@ -151,7 +153,7 @@ function rrDist(px, py, c) {
   const qx = Math.abs(px - cx) - (hw - c.r), qy = Math.abs(py - cy) - (hh - c.r);
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - c.r;
 }
-function render(size, mode, { zoom = 1, rounded = false } = {}) {
+function render(size, mode, { zoom = 1, rounded = false, opaque = false } = {}) {
   const SS = size >= 256 ? 2 : 3;
   const out = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -184,7 +186,7 @@ function render(size, mode, { zoom = 1, rounded = false } = {}) {
       out[i + 3] = Math.round((255 * a) / n);
     }
   }
-  return png(size, out);
+  return png(size, out, opaque);
 }
 
 // ---------- Android ----------
@@ -217,7 +219,7 @@ const contents = JSON.parse(fs.readFileSync(path.join(dir, 'Contents.json'), 'ut
 const cache = {};
 for (const img of contents.images) {
   const px = Math.round(parseFloat(img.size.split('x')[0]) * parseFloat(img.scale));
-  cache[px] ??= render(px, 'full', { zoom: 1.5 });
+  cache[px] ??= render(px, 'full', { zoom: 1.5, opaque: true });
   fs.writeFileSync(path.join(dir, img.filename), cache[px]);
 }
 // preview for docs
