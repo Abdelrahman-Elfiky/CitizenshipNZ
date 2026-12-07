@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -114,8 +113,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Android's date step continues its navy panel up behind the progress bar.
-    final dark = _step == 0 || _step == 5 || (_step == 1 && defaultTargetPlatform == TargetPlatform.android);
+    // The date step continues its navy panel up behind the header.
+    final dark = _step == 0 || _step == 1 || _step == 5;
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -130,7 +129,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: Column(children: [
               _Header(
                   step: _step,
-                  progress: _step != 1 || defaultTargetPlatform != TargetPlatform.android,
+                  progress: _step != 1,
                   dark: dark,
                   onBack: _step == 0 ? null : () => _go(_step - 1)),
               Expanded(
@@ -369,8 +368,8 @@ class _Residency extends ConsumerWidget {
       error: err,
       hint: 'Have a Permanent Resident Visa? Use the earlier Resident Visa date.',
       onChanged: (v) => ref.read(calculatorProvider.notifier).setVisa(v),
-      framed: defaultTargetPlatform == TargetPlatform.android,
-      above: defaultTargetPlatform == TargetPlatform.android ? const JourneyPanel() : null,
+      framed: true,
+      above: const JourneyPanel(),
       actions: [
         PrimaryCtaButton(label: 'Continue', onPressed: onNext),
       ],
@@ -680,7 +679,7 @@ class _ResultsState extends ConsumerState<_Results> with SingleTickerProviderSta
       return Container(
         color: AppColors.pageBg,
         child: _StepFrame(
-          actions: [PrimaryCtaButton(label: 'Go to my dashboard', iosIcon: null, onPressed: widget.onFinish)],
+          actions: [PrimaryCtaButton(label: 'Go to my dashboard', onPressed: widget.onFinish)],
           children: const [
             EmptyState(icon: Icons.event_busy_rounded, title: 'We need your residency date', message: 'Go back one step and enter the date your resident visa was granted.'),
           ],

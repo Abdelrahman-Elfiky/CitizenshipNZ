@@ -2,6 +2,8 @@
 // Dart behaviour as iOS takes it. They do NOT compile Swift and are not a simulator or device test.
 import 'package:citizenshipnz/app/nav_bar.dart';
 import 'package:citizenshipnz/core/providers.dart';
+import 'package:citizenshipnz/core/widgets/primary_cta.dart';
+import 'package:citizenshipnz/features/onboarding/widgets/journey_panel.dart';
 import 'package:citizenshipnz/features/profile/services/avatar_state.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -36,6 +38,11 @@ void main() {
       expect(find.byType(CupertinoDatePicker), findsNothing);
       expect(find.byType(CalendarDatePicker), findsNothing);
       expect(find.text('When did you become a resident?'), findsNothing);
+      // same date step and primary button as Android, inside the safe areas
+      expect(find.byType(JourneyPanel), findsOneWidget);
+      final button = t.getRect(find.byType(PrimaryCtaButton));
+      expect(button.height, greaterThanOrEqualTo(PrimaryCtaButton.height));
+      expect(button.bottom, lessThanOrEqualTo((size.height - bottom) / ratio));
       expect(t.takeException(), isNull);
     }, variant: ios);
 

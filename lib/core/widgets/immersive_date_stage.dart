@@ -31,7 +31,7 @@ class ImmersiveDateStage extends StatelessWidget {
   /// Fills the space over the wheel (framed layout only).
   final Widget? above;
 
-  /// Android first-time setup: [above] sits on navy that runs down behind the top of the wheel's raised frame.
+  /// First-time setup: [above] sits on navy that runs down behind the top of the wheel's raised frame.
   final bool framed;
 
   final String title;

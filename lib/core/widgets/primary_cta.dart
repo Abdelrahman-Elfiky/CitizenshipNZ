@@ -1,24 +1,19 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/app_typography.dart';
-import 'buttons.dart';
 
-/// The one primary action of first-time setup (Get started, Continue, Go to my dashboard). On Android: a brand-blue
-/// surface lit from above with a soft coloured shadow; pressing it settles it into the page and nudges the arrow
-/// forward. Change its look here only. iOS keeps the app's standard button.
+/// The one primary action of first-time setup (Get started, Continue, Go to my dashboard): a brand-blue surface lit
+/// from above with a soft coloured shadow; pressing it settles it into the page and nudges the arrow forward. The same
+/// on Android and iOS. Change its look here only.
 class PrimaryCtaButton extends StatefulWidget {
-  const PrimaryCtaButton({super.key, required this.label, required this.onPressed, this.loading = false, this.iosIcon = Icons.arrow_forward_rounded});
+  const PrimaryCtaButton({super.key, required this.label, required this.onPressed, this.loading = false});
 
   final String label;
 
   /// Null disables the button.
   final VoidCallback? onPressed;
   final bool loading;
-
-  /// Trailing icon of the iOS button.
-  final IconData? iosIcon;
 
   static const height = 58.0;
   static const radius = 20.0;
@@ -43,9 +38,6 @@ class _PrimaryCtaButtonState extends State<PrimaryCtaButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (defaultTargetPlatform != TargetPlatform.android) {
-      return AppButton(label: widget.label, trailingIcon: widget.iosIcon, loading: widget.loading, onPressed: widget.onPressed);
-    }
     final down = _down && _enabled;
     final still = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final duration = still ? Duration.zero : const Duration(milliseconds: 130);
