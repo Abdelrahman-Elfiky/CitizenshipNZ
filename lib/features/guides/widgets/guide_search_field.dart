@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -9,12 +8,8 @@ import '../../../app/theme/app_typography.dart';
 import '../../../core/widgets/motion.dart';
 import 'typewriter_placeholder.dart';
 
-/// Prompts shown in the empty search box. Android shows questions, kept short enough for a narrow phone; iOS keeps its
-/// earlier wording.
-List<String> get guideSearchSuggestions =>
-    defaultTargetPlatform == TargetPlatform.android ? _questions : _phrases;
-
-const _questions = [
+/// Prompts shown in the empty search box, the same on Android and iOS, kept short enough for a narrow phone.
+const guideSearchSuggestions = [
   'When can I apply for citizenship?',
   'How long can I be overseas?',
   'Will my trips delay my date?',
@@ -25,15 +20,6 @@ const _questions = [
   'Do I need to pass an English test?',
   'What is the citizenship test?',
   'Can I travel after I apply?',
-];
-
-const _phrases = [
-  'Search citizenship requirements...',
-  'Search residency rules...',
-  'Search travel requirements...',
-  'Search application process...',
-  'Search citizenship by grant...',
-  'Search language requirements...',
 ];
 
 const guideSearchHint = 'Search guides';

@@ -3,6 +3,7 @@
 import 'package:citizenshipnz/app/nav_bar.dart';
 import 'package:citizenshipnz/core/providers.dart';
 import 'package:citizenshipnz/core/widgets/primary_cta.dart';
+import 'package:citizenshipnz/features/guides/widgets/guide_search_field.dart';
 import 'package:citizenshipnz/features/onboarding/widgets/journey_panel.dart';
 import 'package:citizenshipnz/features/profile/services/avatar_state.dart';
 import 'package:flutter/cupertino.dart';
@@ -77,6 +78,12 @@ void main() {
       sem.dispose();
     }, variant: ios);
   }
+
+  testWidgets('search suggestions are the same questions as on Android', (t) async {
+    expect(guideSearchSuggestions.first, 'When can I apply for citizenship?');
+    expect(guideSearchSuggestions, hasLength(10));
+    expect(guideSearchSuggestions, everyElement(endsWith('?')));
+  }, variant: ios);
 
   testWidgets('a picture saved before an app update is found again in the new folder', (t) async {
     const channel = MethodChannel('nz.citizenship/avatar');
