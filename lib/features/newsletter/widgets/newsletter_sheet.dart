@@ -29,6 +29,7 @@ Future<NewsletterOutcome> showNewsletterSheet(
   String title = 'Get email updates',
   LeadTransport? transport,
   ReminderDetails? reminder,
+  bool eligibleNow = false,
 }) async {
   var subscribed = false;
   await showModalBottomSheet<void>(
@@ -38,7 +39,7 @@ Future<NewsletterOutcome> showNewsletterSheet(
     backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (ctx) => _NewsletterSheetBody(
-      controller: NewsletterFormController(prefillEmail: prefillEmail, placement: placement, extra: extra, reminder: reminder, transport: transport),
+      controller: NewsletterFormController(prefillEmail: prefillEmail, placement: placement, extra: extra, reminder: reminder, eligibleNow: eligibleNow, transport: transport),
       title: title,
       onSubscribed: () => subscribed = true,
     ),
@@ -59,6 +60,7 @@ Future<void> openNewsletterSheet(BuildContext context, WidgetRef ref, {bool auto
     prefillEmail: ref.read(profileProvider).email,
     placement: auto ? placementResult : placementContact,
     reminder: ReminderDetails.from(result, ref.read(calculatorProvider).trips),
+    eligibleNow: result?.status == EligibilityStatus.eligibleNow,
     extra: {if (result != null) 'eligible_now': result.status == EligibilityStatus.eligibleNow},
     title: auto
         ? (result?.status == EligibilityStatus.eligibleNow ? 'Take the checklist with you' : 'Stay up to date on your journey')
@@ -145,11 +147,9 @@ class _NewsletterSheetBodyState extends State<_NewsletterSheetBody> {
           const SizedBox(height: 14),
           Semantics(header: true, child: Text(widget.title, style: AppText.h2)),
           const SizedBox(height: 6),
-          const Text("The checklist and DIA rule updates come with every subscription; Across The Ditch is optional. Free, and you can unsubscribe from any email.", style: AppText.body),
-          const SizedBox(height: 14),
           NewsletterFields(controller: c),
           const SizedBox(height: 14),
-          AppButton(label: 'Sign up', loading: c.sending, onPressed: c.sending ? null : _send),
+          AppButton(label: c.reminder == null ? 'Sign up' : 'Remind me', loading: c.sending, onPressed: c.sending ? null : _send),
           const SizedBox(height: 4),
           AppButton(label: 'Skip for now', kind: ButtonKind.ghost, onPressed: c.sending ? null : () => Navigator.of(context).pop()),
         ],

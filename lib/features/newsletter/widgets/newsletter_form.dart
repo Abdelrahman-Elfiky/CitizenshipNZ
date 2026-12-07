@@ -5,11 +5,18 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/services/lead_service.dart';
 import '../../../app/theme/app_theme.dart';
-import '../../../core/widgets/cards.dart';
+import '../../../core/constants/site.dart';
+import '../../../core/utils/links.dart';
 import '../../../core/widgets/controls.dart';
 import '../../calculator/models/presence.dart';
+import '../../calculator/services/dates.dart';
 
 /// The two choices, with the website's own wording (lead-capture.js and index.html `offer()`).
+///
+/// Not yet eligible (there is a future date): one required line without a checkbox,
+/// "Citizenship application reminders and DIA rule updates", plus the optional Across The Ditch checkbox.
+///
+/// Otherwise (eligible now, or no date):
 ///
 /// 1. Always included (pre-ticked and locked): "The application checklist (PDF) and DIA rule updates". On the website this is the offer
 ///    `lists: ['checklist', 'rule_alerts']` (checklist email CNZ-TX-02 and the DIA rule-update list).
@@ -21,13 +28,19 @@ const atdChoiceLabel = 'Yes, send me Across The Ditch: the money moves new Kiwis
 const requiredChoiceLists = ['checklist', 'rule_alerts'];
 const atdChoiceList = 'across_the_ditch';
 
-/// Optional, unticked: reminder emails about the earliest eligibility date. Only offered when that date is in the future.
-const reminderChoiceLabel = 'Email me reminders about my eligibility date (sends my residency date and trips)';
-const reminderChoiceLists = ['reminder', 'eligible_email'];
+/// The required line for someone who is not yet eligible. Subscribing is agreeing to it, so it has no checkbox.
+const reminderChoiceLabel = 'Citizenship application reminders and DIA rule updates';
+
+/// Shown under that form: the reminders cannot be scheduled without these details.
+const reminderDataNotice = 'Signing up sends your residency date and trips so we can time your reminders.';
 
 /// What `save_lead.php` needs to schedule reminders (the same `extra` keys the website's calculator sends).
 class ReminderDetails {
-  const ReminderDetails({required this.earliestIso, required this.residencyIso, required this.trips});
+  const ReminderDetails({required this.earliestIso, required this.residencyIso, required this.trips, required this.daysToGo});
+  final int daysToGo;
+
+  /// The website's lists: a "before your date" reminder only when there is still time for one (more than 8 days).
+  List<String> get lists => [if (daysToGo > 8) 'reminder', 'eligible_email', 'citizenship_updates'];
   final String earliestIso;
   final String residencyIso;
   final List<Trip> trips;
@@ -36,11 +49,12 @@ class ReminderDetails {
   static ReminderDetails? from(EligibilityResult? result, List<Trip> trips) {
     final earliest = result?.earliestIso;
     if (result == null || earliest == null || result.status != EligibilityStatus.eligibleLater) return null;
-    return ReminderDetails(earliestIso: earliest, residencyIso: result.visaIso, trips: trips);
+    return ReminderDetails(earliestIso: earliest, residencyIso: result.visaIso, trips: trips, daysToGo: daysBetween(result.todayIso, earliest));
   }
 
   Map<String, Object?> toExtra() => {
         'earliest_date': earliestIso,
+        'eligible_now': false,
         'residency_date': residencyIso,
         'travel_dates': [for (final t in trips) {'departure': t.departure, 'return': t.returned}],
       };
@@ -57,7 +71,7 @@ final leadTransportProvider = Provider<LeadTransport?>((ref) => null);
 /// The state and the single submit path shared by every place that offers the sign-up (setup step, dashboard
 /// invitation, Contact sheet). All of them send through [submitLead] to the website's `save_lead.php`.
 class NewsletterFormController extends ChangeNotifier {
-  NewsletterFormController({String prefillEmail = '', required this.placement, this.extra = const {}, this.reminder, this.transport})
+  NewsletterFormController({String prefillEmail = '', required this.placement, this.extra = const {}, this.reminder, this.eligibleNow = false, this.transport})
       : email = TextEditingController(text: prefillEmail);
 
   final TextEditingController email;
@@ -65,27 +79,22 @@ class NewsletterFormController extends ChangeNotifier {
   final Map<String, Object?> extra;
   final LeadTransport? transport;
 
-  /// Null when there is no future eligibility date, and the reminder choice is then not shown.
-  final ReminderDetails? reminder;
-  bool remind = false;
+  /// Already eligible: the required item is shown as an acknowledgement (a tick), not as a checkbox.
+  final bool eligibleNow;
 
-  /// The first choice (checklist and DIA rule updates) is always on and cannot be switched off; the optional Across The
-  /// Ditch opt-in starts unticked.
+  /// Set only when the person is not yet eligible; the form then becomes the website's reminder form.
+  final ReminderDetails? reminder;
+
+  /// The required part is always on and cannot be switched off; the optional Across The Ditch opt-in starts unticked.
   final bool requiredChoice = true;
   bool atd = false;
 
-  /// What is sent to `save_lead.php`: the website's `['checklist', 'rule_alerts']`, plus `across_the_ditch` only when ticked.
-  List<String> get lists => [...requiredChoiceLists, if (remind) ...reminderChoiceLists, if (atd) atdChoiceList];
+  /// What is sent to `save_lead.php`: the required lists for this person, plus `across_the_ditch` only when ticked.
+  List<String> get lists => [...reminder?.lists ?? requiredChoiceLists, if (atd) atdChoiceList];
 
-  /// The calculator details leave the phone only when the reminder choice is ticked.
-  Map<String, Object?> get payload => {...extra, if (remind) ...?reminder?.toExtra()};
+  /// The calculator details leave the phone only with a reminder sign-up.
+  Map<String, Object?> get payload => {...extra, ...?reminder?.toExtra()};
 
-  void toggleRemind() {
-    if (reminder == null) return;
-    remind = !remind;
-    serverError = null;
-    notifyListeners();
-  }
   bool showErrors = false;
   bool sending = false;
   bool done = false;
@@ -135,82 +144,89 @@ class NewsletterFormController extends ChangeNotifier {
 }
 
 /// Shown after a sign-up. A different date for an address that already has a reminder only applies once confirmed by email.
-String successMessage(NewsletterFormController c) => c.remind
+String successMessage(NewsletterFormController c) => c.reminder != null
     ? 'Check your inbox. If you already had a reminder for a different date, use the link in our email to confirm the new one. You can unsubscribe from any email.'
     : 'Check your inbox for a confirmation email. You can unsubscribe from any email.';
 
-/// The email field and the choices: the required one (highlighted, marked Required) and the optional Across The
-/// Ditch opt-in. Both start unticked.
+/// The one form design for everyone: a heading, the required item (a tick, no checkbox), the optional Across The
+/// Ditch checkbox, the email field and the small print. Only the words differ with eligibility.
 class NewsletterFields extends StatelessWidget {
   const NewsletterFields({super.key, required this.controller});
   final NewsletterFormController controller;
 
-  Widget _choice({required bool checked, required String label, required String tag, required bool required, required VoidCallback? onTap, bool error = false}) {
-    return Semantics(
-      container: true,
-      checked: checked,
-      label: required ? '$label. Always included.' : '$label. Optional.',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: required ? AppColors.brandSoft : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: error ? AppColors.danger : (checked ? AppColors.brand : (required ? AppColors.brandLine : AppColors.line)), width: checked || error ? 1.5 : 1),
-          ),
-          child: ExcludeSemantics(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AppCheckbox(checked: checked),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label, style: AppText.bodyStrong.copyWith(height: 1.35)),
-                  const SizedBox(height: 6),
-                  AppBadge(tag, tone: required ? Tone.brand : Tone.neutral),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: controller,
-        builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppTextField(
-            controller: controller.email,
-            hint: 'your@email.com',
-            keyboard: TextInputType.emailAddress,
-            autocorrect: false,
-            action: TextInputAction.done,
-            error: controller.emailError,
-            onChanged: (_) => controller.touch(),
-          ),
-          const SizedBox(height: 12),
-          _choice(
-            checked: controller.requiredChoice,
-            label: requiredChoiceLabel,
-            tag: 'Always included',
-            required: true,
-            onTap: null, // locked on: it is the subscription itself
-          ),
-          if (controller.reminder != null) ...[
-            const SizedBox(height: 10),
-            _choice(checked: controller.remind, label: reminderChoiceLabel, tag: 'Optional', required: false, onTap: controller.toggleRemind),
-          ],
-          const SizedBox(height: 10),
-          _choice(checked: controller.atd, label: atdChoiceLabel, tag: 'Optional', required: false, onTap: controller.toggleAtd),
-          if (controller.serverError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Semantics(liveRegion: true, child: Text(controller.serverError!, style: AppText.small.copyWith(color: AppColors.danger))),
-            ),
-        ]),
+        builder: (context, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: _form(context),
+        ),
       );
+
+  Widget _emailField() => AppTextField(
+        controller: controller.email,
+        hint: 'your@email.com',
+        keyboard: TextInputType.emailAddress,
+        autocorrect: false,
+        action: TextInputAction.done,
+        error: controller.emailError,
+        onChanged: (_) => controller.touch(),
+      );
+
+  List<Widget> _error() => [
+        if (controller.serverError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(liveRegion: true, child: Text(controller.serverError!, style: AppText.small.copyWith(color: AppColors.danger))),
+          ),
+      ];
+
+  String get _heading {
+    final r = controller.reminder;
+    if (r != null) return 'Remind me about ${formatLong(r.earliestIso)}:';
+    return controller.eligibleNow ? 'Get the free application checklist:' : "Sign up and you'll get:";
+  }
+
+  List<Widget> _form(BuildContext context) => [
+        Semantics(header: true, child: Text(_heading, style: AppText.title)),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const ExcludeSemantics(child: Icon(Icons.check_rounded, size: 22, color: AppColors.brand)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(controller.reminder == null ? requiredChoiceLabel : reminderChoiceLabel, style: AppText.bodyStrong)),
+        ]),
+        const SizedBox(height: 8),
+        Semantics(
+          container: true,
+          checked: controller.atd,
+          label: '$atdChoiceLabel. Optional.',
+          onTap: controller.toggleAtd,
+          child: ExcludeSemantics(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadii.md),
+              onTap: controller.toggleAtd,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  AppCheckbox(checked: controller.atd),
+                  const SizedBox(width: 10),
+                  const Expanded(child: Text(atdChoiceLabel, style: AppText.body)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _emailField(),
+        ..._error(),
+        const SizedBox(height: 10),
+        Text('${controller.reminder == null ? '' : '$reminderDataNotice '}Free. Unsubscribe anytime.', style: AppText.small),
+        InkWell(
+          onTap: () => openExternal('${Site.baseUrl}/privacy'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text('Privacy Policy', style: AppText.small.copyWith(color: AppColors.brand, decoration: TextDecoration.underline)),
+          ),
+        ),
+      ];
 }

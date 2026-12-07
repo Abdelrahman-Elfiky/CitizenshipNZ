@@ -53,7 +53,6 @@ class DashboardScreen extends ConsumerWidget {
             const _EstimateNote(),
           ],
           if (result == null) const _QuickActions(),
-          const IndependenceNotice(compact: true),
         ],
       ),
     );
@@ -69,7 +68,7 @@ class _EstimateNote extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(
-        'Estimate only, based on the dates you entered. Not an official decision. Confirm with the DIA presence calculator before you apply.',
+        'Calculated from your dates using the citizenship presence rules. Not an official decision. Confirm with the DIA presence calculator before you apply.',
         style: AppText.small.copyWith(color: AppColors.amber, height: 1.5),
       ),
       const SizedBox(height: 4),
