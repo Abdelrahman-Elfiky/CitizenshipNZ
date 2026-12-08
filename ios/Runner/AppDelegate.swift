@@ -4,13 +4,15 @@ import WidgetKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
-  /// App Group shared with the CitizenshipWidget extension (enable the capability on both targets).
-  static let appGroup = "group.nz.citizenship.citizenshipnz"
+  /// App Group shared with the CitizenshipWidget extension. Set once by the APP_GROUP_ID build setting, which also
+  /// fills the entitlements of both targets.
+  static let appGroup = Bundle.main.object(forInfoDictionaryKey: "AppGroupIdentifier") as? String ?? ""
   static let snapshotKey = "cnz.widget.snapshot"
 
   /// Exists from launch so a route can be held even before the Flutter engine is ready.
   private let widgetBridge = WidgetBridge()
   private let avatarPicker = AvatarPicker()
+  private let backupFiles = BackupFiles()
 
   override func application(
     _ application: UIApplication,
@@ -28,6 +30,9 @@ import WidgetKit
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "nz.citizenship.avatar-picker") {
       avatarPicker.attach(to: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "nz.citizenship.backup-files") {
+      backupFiles.attach(to: registrar)
     }
   }
 

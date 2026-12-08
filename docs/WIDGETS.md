@@ -11,7 +11,7 @@ single source of truth for eligibility; the widgets only render what it pushes.
    (residency date or trips edited, midnight roll) and when onboarding completes.
 3. Platform channel `nz.citizenship/widget`: `update(json)` and `consumeLaunchRoute()`.
    - Android (`MainActivity.kt`): saves the JSON in private SharedPreferences (`cnz_widget`) and redraws all widgets.
-   - iOS (`AppDelegate.swift`): writes it to the App Group `group.nz.citizenship.citizenshipnz` UserDefaults and calls
+   - iOS (`AppDelegate.swift`): writes it to the App Group (`APP_GROUP_ID` build setting) UserDefaults and calls
      `WidgetCenter.reloadAllTimelines()`.
 4. While the app is closed the widget keeps the day count correct using plain date subtraction against the device's
    local date (`WidgetStore.kt` / `makeEntry` in `CitizenshipWidget.swift`). When today reaches the engine's earliest
@@ -59,8 +59,9 @@ No new Flutter packages. The only new build dependency is `junit:junit:4.13.2` f
 
 ## iOS project setup (committed; no manual Xcode steps)
 - `Runner.xcodeproj` contains the `CitizenshipWidgetExtension` target. iPhone only. App minimum iOS 15.0, widget 16.0.
-- Bundle ids `nz.citizenship.citizenshipnz` and `.CitizenshipWidget`, team `CXLQP3Z58G`, App Group
-  `group.nz.citizenship.citizenshipnz` on both (`Runner/Runner.entitlements`, `CitizenshipWidgetExtension.entitlements`).
+- Bundle ids `nz.citizenship.citizenshipnz` and `.CitizenshipWidget`, team `Z9MDK245VK` (Kiwilytics Ltd; the earlier
+  personal team was `CXLQP3Z58G`), App Group
+  `$(APP_GROUP_ID)` on both (now `group.nz.citizenship.citizenshipnz.company`, set once at project level; the earlier personal-team group was `group.nz.citizenship.citizenshipnz`) (`Runner/Runner.entitlements`, `CitizenshipWidgetExtension.entitlements`).
 - The extension takes its version numbers from `Flutter/Generated.xcconfig`, so they always match the app.
 - Keep `AvatarPicker.swift` separate from `AppDelegate.swift`: with the iOS 27.2 SDK a file importing both PhotosUI and
   WidgetKit cannot see any `PHPicker*` type.
