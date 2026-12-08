@@ -121,7 +121,8 @@ void main() {
     // Dashboard
     expect(find.text('Hello, Sam'), findsOneWidget);
     expect(find.text('EARLIEST POTENTIAL ELIGIBILITY'), findsOneWidget);
-    expect(find.textContaining('Calculated from your dates'), findsOneWidget);
+    expect(find.textContaining('Calculated from your dates'), findsNothing);
+    expect(find.text('Open DIA presence calculator'), findsNothing);
     expect(find.text('Physical presence'), findsOneWidget);
     expect(find.byType(IndependenceNotice), findsNothing);
     expect(find.text('Plan a trip'), findsOneWidget);
