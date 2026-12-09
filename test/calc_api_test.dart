@@ -182,9 +182,7 @@ void main() {
       final prefs = first.read(sharedPrefsProvider);
       final savedText = prefs.getString('cnz.results.v1');
       first.dispose();
-      final stored = jsonDecode(prefs.getString('cnz.entries.v1')!) as Map<String, dynamic>;
-      (stored['entries'] as List).first['trips'] = [trip('n', '2026-01-01', '2026-02-01').toJson()];
-      prefs.setString('cnz.entries.v1', jsonEncode(stored));
+      prefs.setString('cnz.calculator.v1', jsonEncode({'visaIso': visa, 'trips': [trip('n', '2026-01-01', '2026-02-01').toJson()]}));
       final c = await container(offlineApi(), prefs0: prefs);
       c.listen(calcViewProvider, (_, __) {});
       await settle();
