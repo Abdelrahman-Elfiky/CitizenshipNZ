@@ -47,7 +47,7 @@ class PrivacyScreen extends ConsumerWidget {
         title: 'Privacy Policy',
         doc: ref.watch(contentProvider).requireValue.privacy,
         note:
-            "How this app works: your visa date, trips and checklist progress are stored only on this device and are not sent to CitizenshipNZ. The policy below is the website's policy as published.",
+            "How this app works: your profile, dates, trips and checklist progress are saved on this device. To work out your result, the app sends your resident visa date and trip dates to citizenshipnz.com, which does not store them. The policy below is the website's policy as published.",
       );
 }
 
