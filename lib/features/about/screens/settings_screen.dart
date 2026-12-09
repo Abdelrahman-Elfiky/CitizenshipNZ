@@ -9,6 +9,8 @@ import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/pages.dart';
+import '../../backup/backup_section.dart';
+import '../../backup/backup_service.dart' show backupSupported;
 import '../../calculator/services/calculator_state.dart';
 import '../../checklist/services/checklist_state.dart';
 import '../../profile/services/profile_state.dart';
@@ -118,6 +120,7 @@ class SettingsScreen extends ConsumerWidget {
             }, done: 'All local data cleared.'),
           ),
         ]),
+        if (backupSupported) const BackupSection(),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SectionHeader('Legal'),
           const SizedBox(height: 12),

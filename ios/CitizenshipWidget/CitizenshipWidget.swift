@@ -9,7 +9,8 @@ import WidgetKit
 // progress ring. The ring shows the share of time passed between the residency start and the engine's earliest date.
 // The entry point is CitizenshipWidgetBundle.swift.
 
-private let appGroup = "group.nz.citizenship.citizenshipnz"
+/// The APP_GROUP_ID build setting, the same value the app writes with.
+private let appGroup = Bundle.main.object(forInfoDictionaryKey: "AppGroupIdentifier") as? String ?? ""
 private let snapshotKey = "cnz.widget.snapshot"
 
 private let navy = Color(red: 0x0B / 255, green: 0x1B / 255, blue: 0x33 / 255)

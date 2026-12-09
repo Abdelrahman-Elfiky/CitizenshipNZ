@@ -5,9 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../app/theme/app_typography.dart';
-import '../../../core/constants/site.dart';
-import '../../../core/utils/links.dart';
-import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/pages.dart';
@@ -55,37 +52,11 @@ class DashboardScreen extends ConsumerWidget {
             const Reveal(index: 1, child: _QuickActions()),
             const SectionHeader('Eligibility breakdown', subtitle: 'Figures if you applied today'),
             EligibilityBreakdown(result: result),
-            const _EstimateNote(),
           ],
           if (result == null) const _QuickActions(),
         ],
       ),
     );
-  }
-}
-
-/// One line of estimate wording and a link, replacing the old large callout. The full legal sentence stays in the
-/// breakdown details and the onboarding results.
-class _EstimateNote extends StatelessWidget {
-  const _EstimateNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(
-        'Calculated from your dates using the citizenship presence rules. Not an official decision. Confirm with the DIA presence calculator before you apply.',
-        style: AppText.small.copyWith(color: AppColors.amber, height: 1.5),
-      ),
-      const SizedBox(height: 4),
-      AppButton(
-        label: 'Open DIA presence calculator',
-        kind: ButtonKind.ghost,
-        compact: true,
-        fullWidth: false,
-        icon: Icons.open_in_new_rounded,
-        onPressed: () => openExternal(Site.diaPresenceCalculator),
-      ),
-    ]);
   }
 }
 
