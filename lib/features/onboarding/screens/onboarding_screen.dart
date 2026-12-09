@@ -15,6 +15,8 @@ import '../../dashboard/widgets/eligibility_hero.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/pages.dart';
 import '../../../core/widgets/primary_cta.dart';
+import '../../calculator/widgets/connection_card.dart';
+import '../../calculator/widgets/offline_dialog.dart';
 import '../../calculator/models/presence.dart';
 import '../../calculator/services/calculator_state.dart';
 import '../../calculator/services/dates.dart';
@@ -684,11 +686,47 @@ class _ResultsState extends ConsumerState<_Results> with SingleTickerProviderSta
     super.dispose();
   }
 
+  bool _offlineAsked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The request may already have failed before this step opened (it starts when the date is entered): ask now too.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final v = ref.read(calcViewProvider);
+      if (!v.loading && v.status == CalcStatus.needsConnection) _offlinePopup();
+    });
+  }
+
+  Future<void> _offlinePopup() async {
+    if (_offlineAsked || !mounted) return;
+    _offlineAsked = true;
+    final choice = await showOfflineDialog(context, firstTime: true);
+    if (choice == OfflineChoice.retry && mounted) {
+      _offlineAsked = false;
+      retryCalculation(ref);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(calcViewProvider, (_, v) {
+      if (!v.loading && v.status == CalcStatus.needsConnection) _offlinePopup();
+    });
+    final view = ref.watch(calcViewProvider);
     final r = ref.watch(eligibilityProvider);
     final name = ref.watch(profileProvider).firstName;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    if (r == null && (view.status == CalcStatus.needsConnection || view.status == CalcStatus.checking)) {
+      return Container(
+        color: AppColors.pageBg,
+        child: _StepFrame(
+          actions: [PrimaryCtaButton(label: 'Go to my dashboard', onPressed: widget.onFinish)],
+          children: [ConnectionRequiredCard(checking: view.status == CalcStatus.checking)],
+        ),
+      );
+    }
     if (r == null) {
       return Container(
         color: AppColors.pageBg,

@@ -12,6 +12,7 @@ import '../../../core/widgets/pages.dart';
 import '../../calculator/models/presence.dart';
 import '../../calculator/services/calculator_state.dart';
 import '../../calculator/services/dates.dart';
+import '../../calculator/widgets/connection_card.dart';
 import '../../calculator/widgets/trip_card.dart';
 import '../../dashboard/services/eligibility.dart';
 
@@ -44,10 +45,25 @@ class TravelPlannerScreen extends ConsumerWidget {
     final hasVisa = result != null;
 
     // Date with no planned trips vs with all of them (same engine as the dashboard).
-    final baseline = hasVisa
+    var baseline = hasVisa
         ? findEarliestDate(calc.visaIso, past, today).earliestIso
         : null;
     final withAll = result?.earliestIso;
+    // The website calculator answers all of this in one request; until it does (or if it cannot) the local figures stand.
+    PlannerApi? api;
+    var needsConnection = false;
+    var checking = false;
+    if (hasVisa && planned.isNotEmpty && ref.watch(calcApiProvider).enabled) {
+      final req = plannerRequest(calc.visaIso, calc.trips, planned);
+      final av = req == null ? null : ref.watch(apiCalcProvider((body: req.body, today: today)));
+      final r = av?.valueOrNull;
+      if (req != null && r != null) api = plannerFromApi(r, req.index);
+      if (api == null) {
+        checking = av?.isLoading ?? false;
+        needsConnection = !checking;
+      }
+    }
+    if (api != null) baseline = api.baseline;
     final totalShift = (baseline != null && withAll != null)
         ? toDayNumber(withAll) - toDayNumber(baseline)
         : null;
@@ -76,6 +92,10 @@ class TravelPlannerScreen extends ConsumerWidget {
                 title: 'No trips planned',
                 message:
                     'Add a trip you are thinking about. We will show how it would move your date before you commit.')
+          else if (needsConnection || checking)
+            ConnectionRequiredCard(
+                checking: checking,
+                message: 'Working out how a trip changes your date needs an internet connection. Your planned trips are saved on this phone. Connect and try again.')
           else ...[
             Reveal(
               child: AppCard(
@@ -110,14 +130,22 @@ class TravelPlannerScreen extends ConsumerWidget {
                   for (final x in issues)
                     if (x.tripId == planned[i].id) x
                 ],
-                impact: impactOfTrip(
-                    calc.visaIso,
-                    [
-                      for (final t in calc.trips)
-                        if (t.id != planned[i].id) t
-                    ],
-                    planned[i],
-                    today),
+                impact: api != null && api.without.containsKey(planned[i].id)
+                    ? (
+                        without: api.without[planned[i].id],
+                        withTrip: api.withAll,
+                        deltaDays: (api.without[planned[i].id] != null && api.withAll != null)
+                            ? toDayNumber(api.withAll!) - toDayNumber(api.without[planned[i].id]!)
+                            : null,
+                      )
+                    : impactOfTrip(
+                        calc.visaIso,
+                        [
+                          for (final t in calc.trips)
+                            if (t.id != planned[i].id) t
+                        ],
+                        planned[i],
+                        today),
                 onDelete: () async {
                   final ok = await confirmAction(context,
                       title: 'Remove planned trip?',

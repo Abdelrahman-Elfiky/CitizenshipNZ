@@ -4,7 +4,9 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/controls.dart';
+import '../../calculator/models/api_calc.dart';
 import '../../calculator/models/presence.dart';
+import '../../calculator/services/calc_api.dart';
 import '../../calculator/services/dates.dart';
 
 /// "Your five-year presence timeline": the five 12-month blocks counted back from the day you apply, with the days
@@ -39,7 +41,9 @@ class _PresenceTimelineCardState extends State<PresenceTimelineCard> {
     final hasDate = earliest != null && !eligibleNow;
     final onDate = hasDate && _onDate;
     final trips = _trips(r);
-    final tl = presenceTimeline(r.visaIso, trips, onDate ? earliest : r.todayIso, r.todayIso);
+    // The website calculator's blocks when they have arrived, otherwise the on-device engine's.
+    final api = r.api;
+    final tl = api != null ? _fromApi(api, onDate, onDate ? earliest : r.todayIso) : presenceTimeline(r.visaIso, trips, onDate ? earliest : r.todayIso, r.todayIso);
     final anyFuture = tl.blocks.any((b) => b.futureDays > 0);
 
     final intro = onDate
@@ -53,7 +57,8 @@ class _PresenceTimelineCardState extends State<PresenceTimelineCard> {
 
     String explain() {
       if (earliest == null && !eligibleNow) return '';
-      switch (timelineReason(r.visaIso, trips, earliest ?? r.todayIso, eligibleNow)) {
+      final reason = api != null ? timelineReasonFromApi(api.reason) : timelineReason(r.visaIso, trips, earliest ?? r.todayIso, eligibleNow);
+      switch (reason) {
         case TimelineReason.eligibleNow:
           return 'You meet the 1,350 day total and the 240 day minimum in every one of the five years. Confirm with the official DIA calculator before you submit.';
         case TimelineReason.oldestBlock:
@@ -105,6 +110,23 @@ class _PresenceTimelineCardState extends State<PresenceTimelineCard> {
       ]),
     );
   }
+}
+
+PresenceTimeline _fromApi(ApiCalc a, bool onDate, String applicationIso) {
+  final blocks = onDate ? a.blocksAtEarliest : a.blocksToday;
+  return PresenceTimeline(
+    applicationIso: applicationIso,
+    totalDays: onDate ? a.totalAtEarliest : a.totalToday,
+    blocks: [
+      for (final b in blocks)
+        TimelineBlock(
+            startIso: b.startIso,
+            endIso: b.endIso,
+            daysInNZ: b.days,
+            pastDays: b.past > b.days ? b.days : b.past,
+            notResidentYet: b.notYet),
+    ],
+  );
 }
 
 class _LegendDot extends StatelessWidget {

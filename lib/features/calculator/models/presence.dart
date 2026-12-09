@@ -14,6 +14,7 @@
 library;
 
 import '../services/dates.dart';
+import 'api_calc.dart';
 
 const int requiredTotalDays = 1350;
 const int requiredDaysPerBlock = 240;
@@ -109,7 +110,12 @@ class EligibilityResult {
     this.firstEverIso,
     this.atEarliest,
     this.daysUntilEarliest,
+    this.api,
   });
+
+  /// The website calculator's answer for the same input, when it has arrived and passed its checks. The headline
+  /// figures below already come from it; the detail the API does not send (trip merging, issues) stays local.
+  final ApiCalc? api;
   final EligibilityStatus status;
   final String todayIso;
   final String visaIso;
@@ -121,6 +127,26 @@ class EligibilityResult {
   final List<MergedTrip> mergedTrips;
   final List<TripIssue> issues;
   final bool limitedByOldestBlock;
+}
+
+extension EligibilityWithApi on EligibilityResult {
+  /// This result with the website's headline answer applied (status, earliest date, days to go).
+  EligibilityResult withApi(ApiCalc a) => EligibilityResult(
+        status: a.eligibleNow
+            ? EligibilityStatus.eligibleNow
+            : EligibilityStatus.eligibleLater,
+        todayIso: this.todayIso,
+        visaIso: visaIso,
+        earliestIso: a.earliestIso,
+        firstEverIso: firstEverIso,
+        atEarliest: atEarliest,
+        atToday: atToday,
+        daysUntilEarliest: a.eligibleNow ? 0 : a.daysUntil,
+        mergedTrips: mergedTrips,
+        issues: issues,
+        limitedByOldestBlock: limitedByOldestBlock,
+        api: a,
+      );
 }
 
 class _Away {

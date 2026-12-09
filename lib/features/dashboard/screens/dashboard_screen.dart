@@ -12,6 +12,7 @@ import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/pages.dart';
 import '../../calculator/services/dates.dart';
+import '../../calculator/widgets/connection_card.dart';
 import '../../profile/services/profile_state.dart';
 import '../../newsletter/widgets/newsletter_auto_prompt.dart';
 import '../services/eligibility.dart';
@@ -25,7 +26,8 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final result = ref.watch(eligibilityProvider);
+    final view = ref.watch(calcViewProvider);
+    final result = view.result;
     final name = ref.watch(profileProvider).firstName;
     final today = ref.watch(todayProvider);
     final todayDate = isValidIsoDate(today) ? isoToLocalDate(today) : DateTime.now();
@@ -36,7 +38,9 @@ class DashboardScreen extends ConsumerWidget {
         kicker: kicker,
         title: name.isEmpty ? 'Welcome back' : 'Hello, $name',
         children: [
-          if (result == null)
+          if (result == null && (view.status == CalcStatus.needsConnection || view.status == CalcStatus.checking))
+            ConnectionRequiredCard(checking: view.status == CalcStatus.checking)
+          else if (result == null)
             EmptyState(
               icon: Icons.event_busy_rounded,
               title: 'Add your residency date',
@@ -46,6 +50,7 @@ class DashboardScreen extends ConsumerWidget {
             )
           else ...[
             const NewsletterAutoPrompt(),
+            if (view.status == CalcStatus.saved) SavedResultBanner(savedAtIso: view.savedAtIso, stale: view.stale),
             Reveal(child: EligibilityHero(result: result)),
             const Reveal(index: 1, child: _QuickActions()),
             const SectionHeader('Eligibility breakdown', subtitle: 'Figures if you applied today'),

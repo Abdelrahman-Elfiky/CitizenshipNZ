@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/calculator/widgets/offline_dialog.dart';
 import '../features/dashboard/services/eligibility.dart';
 import '../features/profile/services/profile_state.dart';
 import '../features/widget/widget_sync.dart';
@@ -41,6 +42,7 @@ class _CitizenshipAppState extends ConsumerState<CitizenshipApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       syncWidget(ref);
       _openWidgetRoute();
+      _offlinePopup();
     });
   }
 
@@ -48,6 +50,32 @@ class _CitizenshipAppState extends ConsumerState<CitizenshipApp> {
   Future<void> _openWidgetRoute() async {
     final route = await ref.read(widgetBridgeProvider).consumeLaunchRoute();
     if (route != null && mounted) _router.go(route);
+  }
+
+  bool _offlineAsked = false;
+  int _popupTries = 0;
+
+  /// Once per offline spell, after setup: a returning person with a saved result may continue offline or retry; with
+  /// nothing saved a connection is needed. (A first calculation is also asked about on the onboarding results step.)
+  Future<void> _offlinePopup() async {
+    // The overlay's context sits below the Navigator, which showDialog needs (the navigator's own context does not).
+    final ctx = _router.routerDelegate.navigatorKey.currentState?.overlay?.context;
+    final v = ref.read(calcViewProvider);
+    if (_offlineAsked || !ref.read(profileProvider).onboarded) return;
+    final path = _router.routerDelegate.currentConfiguration.uri.path;
+    if (ctx == null || path == '/') {
+      // Still on the splash screen (or the router has no overlay yet): the popup would be removed when the router moves
+      // on to the dashboard, so try again shortly.
+      if (_popupTries++ < 40) Future<void>.delayed(const Duration(milliseconds: 300), () => mounted ? _offlinePopup() : null);
+      return;
+    }
+    if (v.loading || (v.status != CalcStatus.saved && v.status != CalcStatus.needsConnection)) return;
+    _offlineAsked = true;
+    final choice = await showOfflineDialog(ctx, firstTime: v.status == CalcStatus.needsConnection);
+    if (choice == OfflineChoice.retry && mounted) {
+      _offlineAsked = false;
+      retryCalculation(ref);
+    }
   }
 
   @override
@@ -64,9 +92,17 @@ class _CitizenshipAppState extends ConsumerState<CitizenshipApp> {
     ref.listen<bool>(profileProvider.select((p) => p.onboarded), (_, __) {
       _routerRefresh.value++;
       syncWidget(ref);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _offlinePopup());
     });
     // Whenever the engine's result changes (residency or trips edited, midnight roll), refresh the widget.
     ref.listen(eligibilityProvider, (_, __) => syncWidget(ref));
+    ref.listen(calcViewProvider, (_, v) {
+      if (v.status == CalcStatus.online) {
+        _offlineAsked = false; // connectivity is back: the next outage asks again
+      } else {
+        _offlinePopup();
+      }
+    });
     return MaterialApp.router(
       title: 'CitizenshipNZ',
       debugShowCheckedModeBanner: false,

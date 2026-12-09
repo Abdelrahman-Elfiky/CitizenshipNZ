@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -101,20 +103,71 @@ class _TripScreenState extends ConsumerState<TripScreen> {
     final today0 = ref.read(todayProvider);
     final key = '$visa|$_dep|$_ret|$today0|${_others().map((t) => '${t.id}:${t.departure}:${t.returned}').join(',')}';
     if (key == _impactKey) return _impactCache;
-    final w = _computeImpact();
     _impactKey = key;
-    return _impactCache = w;
+    // With network access the effect comes from the website calculator only: a checking note first, then the answer or
+    // a connection-required note. Never a local figure in its place.
+    if (ref.read(calcApiProvider).enabled) {
+      final ready = _inputsReady();
+      if (ready) _scheduleApiImpact(key);
+      return _impactCache = ready ? _note('Checking the effect on your date...') : null;
+    }
+    return _impactCache = _computeImpact();
   }
 
-  Widget? _computeImpact() {
+  bool _inputsReady() =>
+      validateVisaDate(ref.read(calculatorProvider).visaIso) == null &&
+      isValidIsoDate(_dep) &&
+      isValidIsoDate(_ret) &&
+      _retError == null;
+
+  Widget _note(String text) => Callout(
+      kind: CalloutKind.cream,
+      title: 'Effect on your eligibility',
+      child: Text(text, style: AppText.small.copyWith(color: AppColors.body, height: 1.5)));
+
+  // The website calculator's answer for the same input replaces the checking note when it arrives.
+  Timer? _impactTimer;
+  int _impactSeq = 0;
+
+  void _scheduleApiImpact(String key) {
+    _impactTimer?.cancel();
+    final api = ref.read(calcApiProvider);
+    final visa = ref.read(calculatorProvider).visaIso;
+    if (!api.enabled ||
+        validateVisaDate(visa) != null ||
+        !isValidIsoDate(_dep) ||
+        !isValidIsoDate(_ret) ||
+        _retError != null) return;
+    final today = ref.read(todayProvider);
+    final others = _others();
+    final cand = Trip(id: '__preview__', departure: _dep, returned: _ret);
+    final seq = ++_impactSeq;
+    // The wheels fire on every roll: wait until they settle before asking.
+    _impactTimer = Timer(const Duration(milliseconds: 400), () async {
+      final r = await impactOfTripViaApi(api, visa, others, cand, today);
+      if (!mounted || seq != _impactSeq || key != _impactKey) return;
+      setState(() => _impactCache = r == null
+          ? _note('Connect to the internet to see how this trip changes your date. You can still save the trip.')
+          : _computeImpact(override: r));
+    });
+  }
+
+  @override
+  void dispose() {
+    _impactTimer?.cancel();
+    super.dispose();
+  }
+
+  Widget? _computeImpact({Impact? override}) {
     final visa = ref.read(calculatorProvider).visaIso;
     if (validateVisaDate(visa) != null ||
         !isValidIsoDate(_dep) ||
         !isValidIsoDate(_ret) ||
         _retError != null) return null;
     final today = ref.read(todayProvider);
-    final r = impactOfTrip(visa, _others(),
-        Trip(id: '__preview__', departure: _dep, returned: _ret), today);
+    final r = override ??
+        impactOfTrip(visa, _others(),
+            Trip(id: '__preview__', departure: _dep, returned: _ret), today);
     final d = r.deltaDays;
     final String title;
     final String body;

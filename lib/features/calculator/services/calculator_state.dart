@@ -94,6 +94,9 @@ class CalculatorNotifier extends Notifier<CalculatorState> {
     try {
       final j = jsonDecode(legacy) as Map<String, dynamic>;
       final e = EligibilityEntry(id: newEntryId(), visaIso: (j['visaIso'] as String?) ?? '', trips: EligibilityEntry._tripsFrom(j['trips']));
+      // Save the migrated entry now so its id stays the same on every launch (the saved eligibility result is keyed by it).
+      // The original single-entry key is left untouched.
+      prefs.setString(entriesStoreKey, jsonEncode({'v': 1, 'selectedId': e.id, 'entries': [e.toJson()]}));
       return CalculatorState(entries: [e], selectedId: e.id);
     } catch (_) {
       return const CalculatorState();
